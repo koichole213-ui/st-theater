@@ -19,3 +19,5 @@
 @import url('css/11-review-history-series.css');
 @import url('css/12-settings-backup-later.css');
 @import url('css/13-pc-nav-onboarding.css');
+/* 14 是自动生成的「主题隔离层」：酒馆美化给输入框写了 !important 时，插件照样保持自己的样子（见 tools/theme-shield.mjs）。必须最后加载。 */
+@import url('css/14-theme-shield.css');

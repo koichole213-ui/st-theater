@@ -1,0 +1,351 @@
+/* 千夜浮梦 · 主题隔离层（自动生成，不要手改；改完 01～13 后运行 node tools/theme-shield.mjs）
+ *
+ * 酒馆美化常给所有输入框、下拉框、文本框写 !important，插件的样式会整片输掉。
+ * 这里把 01～13 里作用在输入控件上的颜色、背景、边框、圆角、阴影、描边原样再写一遍，都加 !important，
+ * 放进 @layer：层里的 !important 比美化里普通的 !important 优先，选择器顺序和原来一样。
+ * 不认识 @layer 的老浏览器会整段跳过，和没有这个文件时一样。
+ */
+@layer st-theater-shield {
+    /* —— 来自 01-base-skins-panels.css —— */
+    .theater-manual-copy-text {
+        border: 1px solid #2b3649 !important;
+        border-radius: var(--t-radius-md) !important;
+        outline: none !important;
+        background: #080c12 !important;
+        color: #d3dae6 !important;
+    }
+    .theater-manual-copy-text:focus {
+        border-color: color-mix(in srgb, var(--t-accent) 70%, #2b3649) !important;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-accent) 14%, transparent) !important;
+    }
+
+    /* —— 来自 02-inputs-settings.css —— */
+    .theater-textarea,
+    .theater-input,
+    .theater-select {
+        border: 1px solid var(--t-border) !important;
+        border-radius: var(--t-radius-md) !important;
+        background: var(--t-surface-1) !important;
+        color: var(--t-fg) !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-textarea,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-input,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-select {
+        background: #FFFFFF !important;
+    }
+    .theater-textarea:focus,
+    .theater-input:focus,
+    .theater-select:focus {
+        outline: none !important;
+        border-color: var(--t-accent) !important;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-accent) 20%, transparent) !important;
+        background: var(--t-surface-1) !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-textarea:focus,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-input:focus,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-select:focus {
+        background: #FFFFFF !important;
+    }
+    .theater-input::placeholder {
+        color: var(--t-fg-faint) !important;
+    }
+    .theater-select {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='0.55'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+        color: var(--t-fg) !important;
+    }
+    .theater-api-mode-select {
+        border: 0 !important;
+    }
+    .theater-config-quick-render-grid .theater-select {
+        background: var(--t-surface-2) !important;
+    }
+    .theater-config-card .theater-config-field .theater-input,
+    .theater-config-card .theater-config-field .theater-select,
+    .theater-config-card .theater-api-preset-control .theater-select {
+        border-radius: 12px !important;
+        background-color: var(--t-surface-2) !important;
+    }
+    .theater-config-card .theater-config-choice-row .theater-select {
+        background-color: var(--t-surface-2) !important;
+    }
+    .theater-config-compact-input {
+        background: var(--t-surface-2) !important;
+    }
+    .theater-config-card .theater-config-choice-row .theater-select {
+        border-radius: 12px !important;
+    }
+    .theater-config-stepper input.theater-input {
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        color: var(--t-fg) !important;
+    }
+
+    /* —— 来自 03-buttons-drawer.css —— */
+    .theater-toggle-label input[type="checkbox"] {
+        accent-color: var(--t-accent) !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-toggle-label input[type="checkbox"],
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-wb-entry-header input[type="checkbox"],
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-preset-entry-header input[type="checkbox"] {
+        border: 1.5px solid color-mix(in srgb, var(--t-accent) 50%, var(--t-border-strong)) !important;
+        border-radius: 5px !important;
+        background: #FFFFFF !important;
+        background-image: none !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-toggle-label input[type="checkbox"]:hover,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-wb-entry-header input[type="checkbox"]:hover,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-preset-entry-header input[type="checkbox"]:hover {
+        border-color: var(--t-accent) !important;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-accent) 18%, transparent) !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-toggle-label input[type="checkbox"]:checked,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-wb-entry-header input[type="checkbox"]:checked,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-preset-entry-header input[type="checkbox"]:checked {
+        background: linear-gradient(135deg, var(--t-accent) 0%, var(--t-accent-deep) 100%) !important;
+        border-color: var(--t-accent-deep) !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-toggle-label input[type="checkbox"]:checked::after,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-wb-entry-header input[type="checkbox"]:checked::after,
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-preset-entry-header input[type="checkbox"]:checked::after {
+        border: solid var(--t-on-accent) !important;
+        border-width: 0 2px 2px 0 !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-skin-row input[type="radio"] {
+        border: 1.5px solid color-mix(in srgb, var(--t-accent) 50%, var(--t-border-strong)) !important;
+        border-radius: 50% !important;
+        background: #FFFFFF !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-skin-row input[type="radio"]:checked {
+        border-color: var(--t-accent-deep) !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-skin-row input[type="radio"]:checked::after {
+        background: linear-gradient(135deg, var(--t-accent) 0%, var(--t-accent-deep) 100%) !important;
+        border-radius: 50% !important;
+    }
+    .theater-skin-row input[type="radio"] {
+        accent-color: var(--t-accent) !important;
+    }
+    .theater-tag-choice input {
+        accent-color: var(--t-accent) !important;
+    }
+
+    /* —— 来自 04-worldbook-output-reader.css —— */
+    .theater-wb-entry-header input[type="checkbox"],
+    .theater-preset-entry-header input[type="checkbox"] {
+        accent-color: var(--t-accent) !important;
+    }
+    .theater-addon-details .theater-textarea {
+        border-radius: 0 !important;
+        border: none !important;
+        border-bottom: 1px solid var(--t-border) !important;
+    }
+
+    /* —— 来自 05-long-dream.css —— */
+    .theater-dream-choice input {
+        accent-color: var(--t-accent-deep) !important;
+    }
+    .theater-dream-policy-row input {
+        accent-color: var(--t-accent-deep) !important;
+    }
+    .theater-dream-memory-list article .theater-input::placeholder {
+        color: var(--t-fg-mute) !important;
+    }
+
+    /* —— 来自 07-mobile-skin-fixes.css —— */
+    .theater-popup[data-skin="theater"] .theater-select {
+        background-color: var(--SmartThemeBlurTintColor, var(--SmartThemeBgColor, #ffffff)) !important;
+        color: var(--SmartThemeBodyColor, #2a2a2a) !important;
+    }
+
+    /* —— 来自 08-long-dream-compat.css —— */
+    .theater-panel[data-panel="long-dream"] .theater-input,
+    .theater-panel[data-panel="long-dream"] .theater-select,
+    .theater-panel[data-panel="long-dream"] .theater-textarea {
+        border-color: var(--dream-gemini-border) !important;
+        border-radius: 10px !important;
+        background: var(--dream-gemini-surface-1) !important;
+    }
+    .theater-panel[data-panel="long-dream"] .theater-input::placeholder {
+        color: var(--dream-gemini-fg-mute) !important;
+    }
+
+    /* —— 来自 09-long-dream-parity.css —— */
+    .theater-panel[data-panel="long-dream"] .ui-input,
+    .theater-panel[data-panel="long-dream"] .ui-textarea,
+    .theater-panel[data-panel="long-dream"] .ui-select {
+        border: 1px solid var(--t-border) !important;
+        border-radius: 10px !important;
+        outline: 0 !important;
+        background: var(--t-surface-2) !important;
+        color: var(--t-fg) !important;
+    }
+    .theater-panel[data-panel="long-dream"] .ui-input:focus,
+    .theater-panel[data-panel="long-dream"] .ui-textarea:focus,
+    .theater-panel[data-panel="long-dream"] .ui-select:focus {
+        border-color: var(--t-accent) !important;
+    }
+
+    /* —— 来自 10-long-dream-editor.css —— */
+    .theater-panel[data-panel="long-dream"] .theater-dream-memory-flow-entry :is(input,textarea,select) {
+        color: var(--t-fg) !important;
+        border: 0 !important;
+        border-bottom: 1px dashed transparent !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+    .theater-panel[data-panel="long-dream"] .theater-dream-memory-flow-entry :is(input,textarea,select):focus {
+        border-bottom-color: var(--t-accent) !important;
+        outline: 0 !important;
+    }
+    .theater-dream-memory-editor-record :is(input,textarea,select) {
+        color: var(--t-fg) !important;
+        border: 0 !important;
+        border-bottom: 1px dashed transparent !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+    .theater-dream-memory-editor-record :is(input,textarea,select):focus {
+        border-bottom-color: var(--t-accent) !important;
+        outline: 0 !important;
+    }
+
+    /* —— 来自 11-review-history-series.css —— */
+    .theater-dream-revise-popup textarea.theater-textarea {
+        border: 1px solid var(--t-border-strong) !important;
+        border-radius: 14px !important;
+        background: var(--t-surface-1) !important;
+        color: var(--t-fg) !important;
+    }
+    .theater-popup .theater-page-jump .theater-page-number {
+        border: 0 !important;
+        border-bottom: 1px solid var(--t-border) !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        color: var(--t-fg) !important;
+        box-shadow: none !important;
+    }
+    .theater-popup:not([data-skin="theater"]):not([data-skin="custom"]) .theater-page-jump .theater-input {
+        background: transparent !important;
+        color: var(--t-fg) !important;
+    }
+    .theater-popup .theater-inst-pagination :is(button,input):focus-visible {
+        outline: 2px solid var(--t-fg) !important;
+        outline-offset: 3px !important;
+    }
+    .theater-default-name::placeholder {
+        color: var(--t-fg-soft, #888) !important;
+    }
+    .theater-default-name:focus::placeholder {
+        color: transparent !important;
+    }
+    .theater-pick-row input {
+        accent-color: var(--t-accent) !important;
+    }
+    .theater-history-top-search input {
+        border: 0 !important;
+        outline: 0 !important;
+        background: none !important;
+        color: var(--t-fg) !important;
+    }
+    .theater-panel[data-panel="long-dream"] .theater-source-tools :is(input,select) {
+        border-radius: 10px !important;
+    }
+    .theater-source-picker :is(button,input,select,summary):focus-visible {
+        outline: 2px solid var(--t-accent,#95683c) !important;
+        outline-offset: 2px !important;
+    }
+    .theater-source-consent input {
+        accent-color: var(--t-accent,#95683c) !important;
+    }
+
+    /* —— 来自 12-settings-backup-later.css —— */
+    .teh-filters select,
+    .teh-filters input {
+        border: 1px solid var(--t-border-strong) !important;
+        border-radius: 9px !important;
+        background: var(--t-surface-1) !important;
+        color: var(--t-fg) !important;
+    }
+    .theater-error-copy-dialog textarea {
+        border: 1px solid var(--t-border-strong,#dacdbb) !important;
+        border-radius: 7px !important;
+        background: var(--t-surface-2,#f8efdc) !important;
+        color: inherit !important;
+    }
+    .theater-popup #theater-source-search::placeholder {
+        color: var(--t-fg-mute) !important;
+    }
+    .theater-popup #theater-source-sort {
+        background-color: var(--t-surface-1,#fffdf7) !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%238b6844' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+        border: 1px solid var(--t-border) !important;
+        border-radius: 12px !important;
+    }
+    .theater-popup .theater-exclusion-compare textarea {
+        border: 1px solid var(--t-border) !important;
+        border-radius: 10px !important;
+    }
+    .theater-context-reading .theater-toggle-label input {
+        accent-color: var(--t-accent) !important;
+    }
+    .archive-candidate-heading>input {
+        accent-color: var(--t-accent-deep) !important;
+    }
+
+    /* —— 图标：美化把一部分 Font Awesome 图标换成了线条遮罩，插件里写回原来的字形 —— */
+    .theater-popup :is(.fa-floppy-disk, .fa-save, .fa-file-import, .fa-file-export, .fa-trash-can, .fa-trash, .fa-trash-alt, .fa-pencil, .fa-pen, .fa-pencil-alt, .fa-pen-to-square, .fa-edit, .fa-file-circle-plus, .fa-copy, .fa-clone, .fa-globe, .fa-star, .fa-rotate, .fa-arrows-rotate, .fa-sync, .fa-recycle, .fa-circle-info, .fa-info-circle, .fa-info, .fa-circle-question, .fa-question-circle, .fa-question, .fa-plus, .fa-square-plus, .fa-magnifying-glass, .fa-search, .fa-lock, .fa-unlock, .fa-lock-open, .fa-link, .fa-eye, .fa-tag, .fa-tags, .fa-expand, .fa-maximize, .fa-up-right-and-down-left-from-center, .fa-triangle-exclamation, .fa-exclamation-triangle)::before {
+        display: inline !important;
+        width: auto !important;
+        height: auto !important;
+        vertical-align: middle !important;
+        background: none !important;
+        -webkit-mask: none !important;
+        mask: none !important;
+    }
+    .theater-popup .fa-floppy-disk::before { content: "\f0c7" !important; }
+    .theater-popup .fa-save::before { content: "\f0c7" !important; }
+    .theater-popup .fa-file-import::before { content: "\f56f" !important; }
+    .theater-popup .fa-file-export::before { content: "\f56e" !important; }
+    .theater-popup .fa-trash-can::before { content: "\f2ed" !important; }
+    .theater-popup .fa-trash::before { content: "\f1f8" !important; }
+    .theater-popup .fa-trash-alt::before { content: "\f2ed" !important; }
+    .theater-popup .fa-pencil::before { content: "\f303" !important; }
+    .theater-popup .fa-pen::before { content: "\f304" !important; }
+    .theater-popup .fa-pencil-alt::before { content: "\f303" !important; }
+    .theater-popup .fa-pen-to-square::before { content: "\f044" !important; }
+    .theater-popup .fa-edit::before { content: "\f044" !important; }
+    .theater-popup .fa-file-circle-plus::before { content: "\e494" !important; }
+    .theater-popup .fa-copy::before { content: "\f0c5" !important; }
+    .theater-popup .fa-clone::before { content: "\f24d" !important; }
+    .theater-popup .fa-globe::before { content: "\f0ac" !important; }
+    .theater-popup .fa-star::before { content: "\f005" !important; }
+    .theater-popup .fa-rotate::before { content: "\f2f1" !important; }
+    .theater-popup .fa-arrows-rotate::before { content: "\f021" !important; }
+    .theater-popup .fa-sync::before { content: "\f021" !important; }
+    .theater-popup .fa-recycle::before { content: "\f1b8" !important; }
+    .theater-popup .fa-circle-info::before { content: "\f05a" !important; }
+    .theater-popup .fa-info-circle::before { content: "\f05a" !important; }
+    .theater-popup .fa-info::before { content: "\f129" !important; }
+    .theater-popup .fa-circle-question::before { content: "\f059" !important; }
+    .theater-popup .fa-question-circle::before { content: "\f059" !important; }
+    .theater-popup .fa-question::before { content: "\3f" !important; }
+    .theater-popup .fa-plus::before { content: "\2b" !important; }
+    .theater-popup .fa-square-plus::before { content: "\f0fe" !important; }
+    .theater-popup .fa-magnifying-glass::before { content: "\f002" !important; }
+    .theater-popup .fa-search::before { content: "\f002" !important; }
+    .theater-popup .fa-lock::before { content: "\f023" !important; }
+    .theater-popup .fa-unlock::before { content: "\f09c" !important; }
+    .theater-popup .fa-lock-open::before { content: "\f3c1" !important; }
+    .theater-popup .fa-link::before { content: "\f0c1" !important; }
+    .theater-popup .fa-eye::before { content: "\f06e" !important; }
+    .theater-popup .fa-tag::before { content: "\f02b" !important; }
+    .theater-popup .fa-tags::before { content: "\f02c" !important; }
+    .theater-popup .fa-expand::before { content: "\f065" !important; }
+    .theater-popup .fa-maximize::before { content: "\f31e" !important; }
+    .theater-popup .fa-up-right-and-down-left-from-center::before { content: "\f424" !important; }
+    .theater-popup .fa-triangle-exclamation::before { content: "\f071" !important; }
+    .theater-popup .fa-exclamation-triangle::before { content: "\f071" !important; }
+}
