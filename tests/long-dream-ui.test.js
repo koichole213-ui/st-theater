@@ -548,7 +548,8 @@ test('放弃长梦草稿保留续写指令，只有独立清空按钮会确认�
 test('长梦参考稿样式只作用于长梦面板，不改坏其他页面按钮与插件外壳', () => {
     const source = readTheaterImplementation();
     const styles = readStyles();
-    const parity = styles.split('Long Dream HTML parity')[1] || '';
+    // 14 是自动生成的主题隔离层（照抄前面各文件的规则），不算长梦参考稿
+    const parity = (styles.split('Long Dream HTML parity')[1] || '').split('千夜浮梦 · 主题隔离层')[0];
     assert.doesNotMatch(source, /theater-popup-header ia-header/);
     assert.doesNotMatch(source, /theater-tabs ia-main-tabs/);
     assert.doesNotMatch(source, /theater-panels-wrapper ia-content/);

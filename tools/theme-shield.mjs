@@ -5,7 +5,7 @@
 //   插件原来的样式没有 !important，会整片输掉（变成主题的灰底、圆角、颜色）。
 //
 // 做法：
-//   把 css/01～13 里「作用在输入控件上」的那几类属性（颜色、背景、边框、圆角、阴影、描边、强调色）
+//   把 css/01～13 里「作用在输入控件、插件弹窗外框和底部按钮上」的那几类属性（颜色、背景、边框、圆角、阴影、描边、强调色）
 //   原样抄一份，全部加 !important，放进一个 CSS 层 @layer st-theater-shield。
 //   层里的 !important 比主题（不在层里）的 !important 优先，和选择器写得多具体无关；
 //   层里的规则保持原来的选择器和先后顺序，所以插件自己各种状态之间谁盖谁，和原来一样。
@@ -24,7 +24,10 @@ export const SHIELD_LAYER = 'st-theater-shield';
 // 主题会改、插件要守住的属性。
 export const SHIELD_PROPS = new Set([
     'color', 'caret-color',
-    'background', 'background-color', 'background-image',
+    // background 简写会把下面这些一起重置；只抄简写不抄分项，会把插件写的 no-repeat 之类冲掉（5.0.1a 下拉箭头铺满一整框）
+    'background', 'background-color', 'background-image', 'background-repeat', 'background-position',
+    'background-position-x', 'background-position-y', 'background-size', 'background-clip', 'background-origin',
+    'background-attachment', 'backdrop-filter', '-webkit-backdrop-filter',
     'border', 'border-color', 'border-width', 'border-style',
     'border-top', 'border-right', 'border-bottom', 'border-left',
     'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
@@ -50,6 +53,12 @@ export const CONTROL_CLASSES = new Set([
 export const CONTROL_IDS = new Set([
     'theater-instruction', 'theater-dream-next-instruction', 'theater-exclusion-type', 'theater-exclusion-value',
     'theater-source-search', 'theater-source-sort', 'theater-stream-enabled',
+]);
+
+// 插件给酒馆弹窗外框和底部按钮（「关闭」「确定」「取消」）写的样式：选择器里带 theater- 时才算插件自己的
+export const POPUP_CHROME_CLASSES = new Set([
+    'popup', 'popup-body', 'popup-content', 'popup-controls', 'popup-buttons',
+    'popup-button-ok', 'popup-button-cancel', 'popup-button-close',
 ]);
 
 const CONTROL_ELEMENTS = /(^|[\s>+~(,])(input|textarea|select)(?=$|[\s.#\[:>+~),])/;
@@ -151,6 +160,21 @@ function subjectCompound(selector) {
     return parts[parts.length - 1] || '';
 }
 
+function ownCompound(selector) {
+    return subjectCompound(selector).replace(/::[\w-]+(\([^)]*\))?/g, '').replace(/:(not|has)\((?:[^()]|\([^()]*\))*\)/g, '');
+}
+
+// 插件自己的弹窗外框和底部按钮（只认插件选择器里写到的，酒馆其他弹窗不管）
+export function isPluginPopupChromeSelector(selector) {
+    if (!/\.theater-/.test(selector)) return false;
+    const classes = ownCompound(selector).match(/\.[\w-]+/g) || [];
+    return classes.some(cls => POPUP_CHROME_CLASSES.has(cls.slice(1)));
+}
+
+export function isShieldSelector(selector) {
+    return isControlSelector(selector) || isPluginPopupChromeSelector(selector);
+}
+
 export function isControlSelector(selector) {
     const subject = subjectCompound(selector);
     // 去掉伪元素和 :not()/:has() 里的内容，只看这个元素自己是什么
@@ -184,7 +208,7 @@ function shieldNodes(nodes, indent) {
             if (inner.length) out.push(`${indent}${node.prelude} {\n${inner.join('\n')}\n${indent}}`);
         } else if (node.type === 'rule') {
             const selectors = splitTopLevel(node.prelude, ',')
-                .filter(isControlSelector)
+                .filter(isShieldSelector)
                 // 酒馆给 textarea 的占位字写了 !important（跟着酒馆的强调色走），插件原来就没盖过它，这里也不去盖
                 .filter(selector => !(/::placeholder/.test(selector) && /textarea/i.test(subjectCompound(selector))));
             if (!selectors.length) continue;
@@ -205,13 +229,22 @@ export function buildThemeShield(cssFiles) {
     }
     return `/* 千夜浮梦 · 主题隔离层（自动生成，不要手改；改完 01～13 后运行 node tools/theme-shield.mjs）
  *
- * 酒馆美化常给所有输入框、下拉框、文本框写 !important，插件的样式会整片输掉。
- * 这里把 01～13 里作用在输入控件上的颜色、背景、边框、圆角、阴影、描边原样再写一遍，都加 !important，
+ * 酒馆美化常给所有输入框、下拉框、文本框、弹窗按钮写 !important，插件的样式会整片输掉。
+ * 这里把 01～13 里作用在输入控件、插件弹窗外框和底部按钮上的颜色、背景、边框、圆角、阴影、描边原样再写一遍，都加 !important，
  * 放进 @layer：层里的 !important 比美化里普通的 !important 优先，选择器顺序和原来一样。
  * 不认识 @layer 的老浏览器会整段跳过，和没有这个文件时一样。
  */
 @layer ${SHIELD_LAYER} {
 ${sections.join('\n\n')}
+
+    /* —— 插件弹窗底部按钮的滤镜：插件没写，原来用的是酒馆 .menu_button 的 grayscale(0.5)（css/popup.css 里键盘聚焦时提亮）；
+     * 美化写了 filter: none !important，按钮颜色会变艳。这里按酒馆原来的值写回。 —— */
+    body :is(.popup, dialog.popup):has(.theater-popup) :is(.popup-button-ok, .popup-button-cancel) {
+        filter: grayscale(0.5) !important;
+    }
+    body :is(.popup, dialog.popup):has(.theater-popup) .popup-controls :is(.popup-button-ok, .popup-button-cancel):hover:focus-visible {
+        filter: brightness(1.3) saturate(1.3) !important;
+    }
 
     /* —— 图标：美化把一部分 Font Awesome 图标换成了线条遮罩，插件里写回原来的字形 —— */
 ${iconRules('    ')}
