@@ -1,3 +1,4 @@
+import { createStoryRetry } from '../story-retry.js';
 import { stripExcludedOutputTags } from '../context-exclusions.js';
 import { assertHtmlIntegrity, recoverHtmlText } from '../html-integrity.js';
 import test from 'node:test';
@@ -32,7 +33,7 @@ function generationHarness({ honorAbort = true, htmlMode = false } = {}) {
         normalizeRoleSources: () => [], captureHistoryRoles: () => [], SillyTavern: { getContext: () => ({}) },
         resolveTargetWordCount: () => htmlMode ? 0 : 6000, isStagedRenderTarget: () => !htmlMode, resolveRenderSelection: () => ({ label: 'synthetic', rules: 'VIRTUAL_INTERACTIVE_RULE', isPlainTextRender: false }), updateContinueHint() {}, updateLengthHint() {},
         assembleGenerationPayload: async () => ({ ctx: {}, targetWordCount: htmlMode ? 0 : 6000, isPlainTextRender: !htmlMode }), textOutputModeForTheme: () => 'text', normalizeContextRange: value => value,
-        itemTags: () => [], classifyLengthTier: () => 'long', createGenerationJob, abortGenerationJob, generationTextWithLiveSegment, filterStoryOutput, readableCharCount,
+        itemTags: () => [], classifyLengthTier: () => 'long', createStoryRetry, createGenerationJob, abortGenerationJob, generationTextWithLiveSegment, filterStoryOutput, readableCharCount,
         assertHtmlIntegrity, recoverHtmlText, finalStoryOutput, stripExcludedOutputTags, FORMAT_RECOVERY_NOTICE, addGenerationSegment, streamEndNotice, shouldContinueJob: () => false, markCompleted() {},
         htmlToPlainText: htmlMode ? recoverHtmlText : text => text, continuationRoundHistory: () => [], prepareContinuationContext: text => text, newHistoryKey: () => 'synthetic-id', markFirstToken() {},
     };

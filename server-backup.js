@@ -159,10 +159,24 @@ export function createServerBackupClient({
             }
             return path;
         },
-        async publish(entries, { checkSession } = {}) {
+        async existing(entries, checkSession) {
+            const urls = entries.map(e => e.path);
+            if (!urls.every(validPath)) throw new Error('无效的备份路径');
+            await checkSession();
+            const found = await call('/api/files/verify', { endpoint: '核对', body: { urls } });
+            if (!urls.every(path => typeof found?.[path] === 'boolean')) throw new Error('文件核对不完整，已停止清理');
+            return entries.filter(e => found[e.path]);
+        },
+        async remove(path, checkSession) {
+            if (!validPath(path) || !isRemovableBackup(path)) throw new Error('此文件受保护');
+            await checkSession();
+            await call('/api/files/delete', { endpoint: '清理', body: { path }, decode: () => null });
+        },
+        async publish(entries, { checkSession, removed = new Set() } = {}) {
             await checkSession?.();
             let merged = mergeServerBackups(await readIndex(), entries);
             for (let attempt = 0; attempt <= 3; attempt++) {
+                merged = merged.filter(e => !removed.has(e.path));
                 const index = { format: 'st-theater-backup-index', version: 1, entries: merged };
                 await checkSession?.();
                 await uploadFile(SERVER_BACKUP_INDEX, new TextEncoder().encode(JSON.stringify(index)));
@@ -171,7 +185,7 @@ export function createServerBackupClient({
                 const current = await readIndex();
                 await checkSession?.();
                 const paths = new Set(current.map(entry => entry.path));
-                if (merged.every(entry => paths.has(entry.path))) return current;
+                if (merged.every(entry => paths.has(entry.path)) && !current.some(e => removed.has(e.path))) return current;
                 merged = mergeServerBackups(current, merged);
             }
             throw new Error('备份文件已保存，酒馆服务器目录稍后将再次补写');
@@ -194,4 +208,17 @@ export function createServerBackupClient({
             }
         },
     };
+}
+
+export const retentionLimit = n => [0,3,6,10].includes(n) ? n : 6;
+const archivePattern = /^user\/files\/st-theater-backup-[a-f0-9]{8}-[a-zA-Z0-9_.-]{1,16}-\d{8}-\d{6}-h\d+-d\d+-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(-auto-v1)?\.zip$/;
+function isRemovableBackup(path) {
+    return archivePattern.test(path) && (path.endsWith('-auto-v1.zip') || !path.includes('-rescue-'));
+}
+export function rotationCandidates(entries, owner, legacy = false) {
+    return mergeServerBackups(entries).filter(e =>
+        e.origin === owner.origin && e.sourceId && e.sourceId === owner.sourceId &&
+        e.path.startsWith(PREFIX + 'st-theater-backup-' + e.sourceId.slice(0,8) + '-') &&
+        e.time && e.bytes && e.checksum && !e.reduced && isRemovableBackup(e.path) &&
+        e.path.endsWith('-auto-v1.zip') !== legacy);
 }

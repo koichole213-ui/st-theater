@@ -1,3 +1,4 @@
+import { createStoryRetry } from '../story-retry.js';
 import { stripExcludedOutputTags } from '../context-exclusions.js';
 import { filterStoryOutput, finalStoryOutput, FORMAT_RECOVERY_NOTICE } from '../story-output.js';
 import test from 'node:test';
@@ -171,6 +172,7 @@ test('真实普通生成/续写入口：协议失败不排版不存新作品，�
             theaterError: message => errors.push(message), showInIframe: (...args) => shown.push(args),
         };
         const run = runInNewContext(`${source.slice(start, end)}; runGeneration`, {
+            createStoryRetry,
             runtime, filterStoryOutput, finalStoryOutput, stripExcludedOutputTags, FORMAT_RECOVERY_NOTICE, $: () => ui, AbortController, console: { error() {} },
             normalizeRoleSources: () => [], captureHistoryRoles: () => [], SillyTavern: { getContext: () => ({}) },
             resolveTargetWordCount: () => 6000, isStagedRenderTarget: () => true,

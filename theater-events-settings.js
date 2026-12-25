@@ -1,3 +1,4 @@
+import { storyRetryOptions } from './story-retry.js';
 import { syncContextExclusionDraft } from './context-exclusion-ui.js';
 import { bindApiChannelSettings } from './api-channel-settings.js';
 import { TAG_UNCATEGORIZED } from './tag-system.js';
@@ -126,6 +127,15 @@ export function bindSettingsEvents(runtime, $d) {
         runtime.settings.creativeEnhancementEnabled = this.checked === true;
         runtime.save();
         runtime.refreshTokenEstimate?.(); runtime.scheduleLongDreamTokenEstimate?.();
+    });
+    $d.off('change.tpvp').on('change.tpvp', '[data-panel="config"] [data-pvp]', function () {
+        const key = this.dataset.pvp;
+        const opts = storyRetryOptions(runtime.settings.storyRetry);
+        if (!Object.hasOwn(opts, key)) return;
+        opts[key] = this.type === 'checkbox' ? this.checked : this.valueAsNumber;
+        runtime.settings.storyRetry = storyRetryOptions(opts);
+        if (this.type === 'number') this.value = runtime.settings.storyRetry[key];
+        runtime.save();
     });
     $d.off('change.tautocont').on('change.tautocont', '#theater-auto-continue', function () {
         runtime.settings.autoContinue = this.checked; runtime.save();

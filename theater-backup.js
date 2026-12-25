@@ -1,7 +1,7 @@
 import { BACKUP_FORMAT, BACKUP_MANIFEST, MAX_BACKUP_BYTES, createCompleteBackup, parseCompleteBackup, normalizeBackupData, backupCounts, backupProtection, digest, stableJson } from './backup-data.js';
 import { createGithubBackupClient, validateBackupRepository } from './backup-github.js';
 import { createBackupStorage } from './backup-storage.js';
-import { backupSettingsHTML, backupDiagnosticHTML, backupStatusText, BACKUP_LABELS, escapeBackup as e, restoreDialog, isBackupReduction, formatBackupSize, serverSpaceText } from './backup-ui.js';
+import { renderLegacySelection, backupSettingsHTML, backupDiagnosticHTML, backupStatusText, BACKUP_LABELS, escapeBackup as e, restoreDialog, isBackupReduction, formatBackupSize, serverSpaceText } from './backup-ui.js';
 import { newHistoryKey } from './history-collections.js';
 import { parseInstructionBackup } from './instruction-backup.js';
 import { normalizeHistoryBackup, HISTORY_ARCHIVE_MANIFEST, historyItemsFromArchive } from './history-backup.js';
@@ -12,7 +12,7 @@ import { backupFileMetadata, createBackupImportTrace } from './backup-import-dia
 import { discoverOldArchives } from './archive-discovery.js';
 import { ARCHIVE_SEARCH_SCOPE, archiveSearchHTML } from './archive-discovery-ui.js';
 import { archiveClosedError, archiveWriteFailureDetail } from './archive-rescue.js';
-import { createServerBackupClient, readServerBackupAccount, serverBackupEnabled, serverBackupName, serverBackupPath, mergeServerBackups, compareServerBackup, isEmptyServerBackup, SERVER_BACKUP_GIB } from './server-backup.js';
+import { retentionLimit, rotationCandidates, createServerBackupClient, readServerBackupAccount, serverBackupEnabled, serverBackupName, serverBackupPath, mergeServerBackups, compareServerBackup, isEmptyServerBackup, SERVER_BACKUP_GIB } from './server-backup.js';
 
 export function createTheaterBackup(runtime, { storage = createBackupStorage(runtime), githubClient = createGithubBackupClient,
     serverClient = createServerBackupClient(), readAccount = readServerBackupAccount, confirmAccount = confirmServerBackupAccount,
@@ -139,7 +139,7 @@ export function createTheaterBackup(runtime, { storage = createBackupStorage(run
     function readForm() {
         const value = id => document.getElementById(id)?.value;
         const checked = id => document.getElementById(id)?.checked;
-        return { ...config, server:checked('theater-backup-server') ?? config.server, enabled:!!checked('theater-backup-enabled'), local:!!checked('theater-backup-local'), github:!!checked('theater-backup-github'), days:Number(value('theater-backup-interval')) || 1, repository:String(value('theater-backup-repository') || '').trim(), deviceName:String(value('theater-backup-device') || '').trim().slice(0,30) || '本机', token:value('theater-backup-token')?.trim() || config.token };
+        return { ...config, serverKeep:retentionLimit(Number(value("theater-server-keep") ?? config.serverKeep)), server:checked('theater-backup-server') ?? config.server, enabled:!!checked('theater-backup-enabled'), local:!!checked('theater-backup-local'), github:!!checked('theater-backup-github'), days:Number(value('theater-backup-interval')) || 1, repository:String(value('theater-backup-repository') || '').trim(), deviceName:String(value('theater-backup-device') || '').trim().slice(0,30) || '本机', token:value('theater-backup-token')?.trim() || config.token };
     }
     async function zipPacket(packet) {
         const text=JSON.stringify(packet);
@@ -239,6 +239,51 @@ export function createTheaterBackup(runtime, { storage = createBackupStorage(run
         const path = await serverClient.upload(bytes, name, { onVerifying, checkSession: checkServerSession });
         return { path, origin, sourceId: packet.sourceId, device: packet.deviceName, time: now,
             counts: packet.counts, checksum: packet.checksum, bytes: bytes.length, ...(reduced ? { reduced: true } : {}) };
+    }
+    async function eligibleFiles(legacy, limit) {
+        if (!limit || !serverOwnerConfirmed() || !origin || !config.sourceId || runtime.archiveLossSuspected || state.protection) return [];
+        await checkServerSession();
+        const indexed = await serverClient.readIndex();
+        const files = rotationCandidates(indexed, { origin, sourceId: config.sourceId }, legacy);
+        if (files.length <= limit) return [];
+        const existing = await serverClient.existing(files, checkServerSession);
+        return existing.slice(limit);
+    }
+    async function removeBackups(files) {
+        const removed = new Set();
+        try {
+            for (const file of files) {
+                if (runtime.archiveClosed || runtime.archiveLossSuspected) throw new Error('存档状态已变化，已停止清理');
+                await serverClient.remove(file.path, checkServerSession);
+                removed.add(file.path);
+            }
+        } finally {
+            if (removed.size) {
+                const retain = entries => (entries || []).filter(e => !removed.has(e.path));
+                catalog = retain(catalog);
+                if (runtime.settings) {
+                    runtime.settings.serverBackups = retain(runtime.settings.serverBackups);
+                    runtime.save?.();
+                }
+                const indexed = await serverClient.publish([], { checkSession: checkServerSession, removed });
+                indexPaths = new Set(indexed.map(e => e.path));
+            }
+        }
+    }
+    async function legacyCleanup(button, listOnly) {
+        const panel = button.closest('[data-legacy-panel]');
+        const list = panel.querySelector('[data-legacy-list]');
+        const files = await eligibleFiles(true, 6);
+        if (!listOnly) {
+            const chosen = Array.from(list.querySelectorAll('input:checked'), el => el.value);
+            const selected = files.filter(f => chosen.includes(f.path));
+            if (!selected.length || selected.length !== chosen.length) throw new Error('备份列表已变化，请重新查看旧备份');
+            if (!confirm('删除选中的 ' + selected.length + ' 份旧备份？可能含手动备份，删除后无法撤销。')) return;
+            await removeBackups(selected);
+            list.textContent = '已清理 ' + selected.length + ' 份旧备份。';
+            return;
+        }
+        renderLegacySelection(list, files);
     }
     function serverUploadNotices(comparison, packet, previous) {
         const labels = { ...BACKUP_LABELS, chapters:'正式章节', retained:'保留版本', candidates:'待选择候选', drafts:'已保存草稿' };
@@ -341,7 +386,8 @@ export function createTheaterBackup(runtime, { storage = createBackupStorage(run
                 comparison = compareServerBackup(await readServerCatalog(), packet, origin, runtime.archiveLossSuspected);
                 const previous = localServerState() || {};
                 const lastTime = comparison.last?.time || previous.time;
-                const newContent = comparison.last?.checksum !== packet.checksum;
+                const pinAutomatic = action === 'save-server' && comparison.last?.path.endsWith('-auto-v1.zip');
+                const newContent = pinAutomatic || comparison.last?.checksum !== packet.checksum;
                 const readyToUpload = !automatic || ((!previous.lastAttempt || now - previous.lastAttempt > 300000) && (!lastTime || now - lastTime >= interval));
                 const empty = isEmptyServerBackup(packet.counts);
                 if (!empty && newContent && readyToUpload) due.push('server');
@@ -366,7 +412,8 @@ export function createTheaterBackup(runtime, { storage = createBackupStorage(run
                     if (kind === 'server') {
                         // 同样内容上次没传成功时沿用上次的文件名，重试会覆盖那份没校验过的文件，不在服务器上越堆越多。
                         const retry = previous.failedUpload?.checksum === packet.checksum ? previous.failedUpload.name : '';
-                        const name = retry || serverBackupName(packet, now);
+                        const suffix = automatic ? '-auto-v1.zip' : '-manual-v1.zip';
+                        const name = retry && retry.endsWith(suffix) ? retry : serverBackupName(packet, now).replace('.zip', suffix);
                         state.server.failedUpload = { name, checksum: packet.checksum };
                         const entry = await uploadServerPacket(packet, bytes, now, { reduced: comparison.reduced, name,
                             onVerifying: () => stage('verifying', [kind]) });
@@ -374,6 +421,19 @@ export function createTheaterBackup(runtime, { storage = createBackupStorage(run
                         state.server = { ...state.server, time: now, lastAttempt: now, entry, pending, error: undefined, failedUpload: undefined };
                         const [indexed] = await Promise.all([rememberServerEntries(pending), saveServerState()]);
                         if (indexed) state.server.pending = [];
+                        if (indexed && automatic && !comparison.reduced) {
+                            try {
+                                const latest = await storage.get('backup-config');
+                                const limit = retentionLimit(latest?.serverKeep);
+                                if (limit && latest?.server !== false && latest?.sourceId === entry.sourceId) {
+                                    const expired = await eligibleFiles(false, limit);
+                                    if (expired.length && !expired.some(f => f.path === entry.path)) await removeBackups(expired);
+                                }
+                            } catch (error) {
+                                runtime.runtimeLog('warn', '新备份已保存，旧备份清理未完成', { reason: safeError(error) });
+                                toastr.warning('新备份已保存，旧备份清理未完成。');
+                            }
+                        }
                         Object.assign(state.server, serverUploadNotices(comparison, packet, previous));
                         if (!previous.introShown) {
                             state.server.introShown = true;
@@ -696,6 +756,8 @@ export function createTheaterBackup(runtime, { storage = createBackupStorage(run
         };
         const changeHandler=event=>{
             if (['theater-backup-enabled', 'theater-backup-server'].includes(event.target.id)) {
+                const retention = root()?.querySelector('[data-server-retention]');
+                if (retention) retention.hidden = !document.getElementById('theater-backup-server')?.checked;
                 const schedule = root()?.querySelector('[data-backup-schedule]');
                 if (schedule) schedule.hidden = !document.getElementById('theater-backup-enabled')?.checked
                     && !document.getElementById('theater-backup-server')?.checked;
@@ -723,6 +785,10 @@ export function createTheaterBackup(runtime, { storage = createBackupStorage(run
                 if(action==='recovered'){await recoveredResults();return;}
                 await initialize();
                 if(busy)throw new Error('备份操作正在进行，请稍后再试');
+                if(action==='legacy-list'||action==='legacy-remove'){
+                    await exclusive(()=>legacyCleanup(button,action==='legacy-list'));
+                    return;
+                }
                 if(action==='save'){
                     const next=readForm(),previous=config;
                     const serverWasEnabled = canRescueToServer();

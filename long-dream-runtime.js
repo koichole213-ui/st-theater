@@ -75,7 +75,7 @@ async function requestLongDreamChapter({
             normalText: runtime.normalizeLongDreamResponseText(rawText), formatRecovered: result?.formatRecovered || (excluded.unwrapped ? 'extra-wrapper' : undefined) });
         const text = output.formatRecovered && output.formatRecovered !== 'custom-tag'
             ? recoverHtmlText(output.text) : output.text;
-        if (!String(text || '').trim()) throw new Error('长梦正文请求没有返回内容');
+        if (!String(text || '').trim()) throw Object.assign(new Error('长梦正文请求没有返回内容'), {code:'THEATER_STORY_EMPTY'});
         markCompleted(runtime.lastRequestMetrics);
         runtime.recordRequestMetrics(runtime.lastRequestMetrics);
         runtime.runtimeLog('info', '长梦正文生成完成', {
@@ -543,6 +543,7 @@ async function generateNextLongDreamChapter({ appendCandidate = false, candidate
             instruction,
             chapterTitle,
             targetChars,
+            storyRetry: runtime.settings.storyRetry,
             autoContinue: runtime.settings.autoContinue !== false,
             maxRounds: Math.min(10, Math.max(1, Number(runtime.settings.maxAutoRounds) || 3)),
             maxOptionalContextChars: runtime.LONG_DREAM_OPTIONAL_CONTEXT_CHAR_BUDGET,

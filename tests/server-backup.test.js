@@ -13,7 +13,7 @@ const indexBody = entries => JSON.stringify({ format: 'st-theater-backup-index',
 const filesPrefix = '/user/files/';
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 
-function mockHost({ entries, fail = '', malformed = false, reportUnsupported = false, concurrent = false, activeAccount = '',
+function mockHost({ deleted, entries, fail = '', malformed = false, reportUnsupported = false, concurrent = false, activeAccount = '',
     beforeVerify = () => {} } = {}) {
     const files = new Map();
     const calls = [];
@@ -24,6 +24,7 @@ function mockHost({ entries, fail = '', malformed = false, reportUnsupported = f
         assert.equal(options.cache, 'no-store');
         const body = options.body ? JSON.parse(options.body) : null;
         calls.push({ path, name: body?.name });
+        if (deleted && path === '/api/files/delete') { deleted.push(body.path); return json({}); }
         assert.notEqual(path, '/api/files/delete');
         if (path === '/api/users/me') return activeAccount ? json({ handle: activeAccount }) : json({}, 404);
         if (path === '/api/files/upload') {
@@ -35,7 +36,7 @@ function mockHost({ entries, fail = '', malformed = false, reportUnsupported = f
         }
         if (path === '/api/files/verify') {
             beforeVerify();
-            return json({ [body.urls[0]]: fail !== 'verify' });
+            return json(Object.fromEntries(body.urls.map(url => [url,fail !== 'verify'])));
         }
         if (path === '/api/data-maid/report') {
             if (reportUnsupported) return json({}, 404);
@@ -447,4 +448,31 @@ test('酒馆设置里的服务器备份清单最多留 100 条，完整清单留
     await backup.runBackup(['server']);
     assert.equal(runtime.settings.serverBackups.length, 100);
     assert.ok((await host.client().readIndex()).length >= 151);
+});
+
+for (const [limit, fail, expected] of [[undefined,'',2],[3,'',5],[10,'',0],[0,'',0],[3,'hash',0],[3,'index',0]]) {
+    test('自动轮换仅移除同来源的已验证自动包 ' + limit + ' ' + fail, async t => {
+        const deleted = [];
+        const old = Array.from({length:7}, (_,i) => {
+            const time = entry.time - i*10000;
+            const file = { ...entry, time, counts:{history:1,dreams:0,chapters:0} };
+            return {...file,path:serverBackupPath(serverBackupName(file,time).replace('.zip','-auto-v1.zip'))};
+        });
+        const other = ['.zip','-manual-v1.zip','-rescue.zip'].map(s => ({...old[6],path:old[6].path.replace('-auto-v1.zip',s)}));
+        const host = mockHost({deleted,fail,entries:[...old,...other,{...old[6],origin:'https://other.example',path:old[6].path.replace('-h1-', '-h2-')}]});
+        const {backup,state,runtime} = fixture(t,host,{sourceId:desktop});
+        state.get('backup-config').serverKeep=limit;
+        await backup.onOpen();
+        assert.deepEqual(deleted,old.slice(old.length-expected).map(e=>e.path));
+        for (const path of deleted) assert.ok(!runtime.settings.serverBackups.some(e=>e.path===path));
+    });
+}
+
+test('自动备份后用户立即手动保存相同内容仍保留手动副本',async t=>{
+    const host = mockHost();
+    const {backup} = fixture(t,host);
+    await backup.onOpen();
+    await backup.runBackup(['server'],{action:'save-server'});
+    assert.equal(host.zipWrites().length,2);
+    assert.match(host.zipWrites()[1].name,/-manual-v1\.zip$/);
 });

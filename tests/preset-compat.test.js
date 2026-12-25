@@ -1,3 +1,4 @@
+import { createStoryRetry } from '../story-retry.js';
 import { stripExcludedOutputTags } from '../context-exclusions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -110,6 +111,7 @@ test('一轮真实生成循环只计过滤后的正文，未达目标也不额�
     let requests = 0, chunkBody = '';
     const raw = '<ECoT>PRIVATE_THOUGHT</ECoT><content>合成正文</content><finish>EXTRA</finish>';
     const run = runInNewContext('(async () => {' + source.slice(start, end) + '\nreturn currentRoundStreamText; })', {
+            createStoryRetry,
         runtime: { currentGenerationJob: job, settings: {}, recordRequestMetrics() {}, runtimeLog() {},
             requestConfiguredGenerationApi: async () => { requests++; return { text: raw, stopReason: 'stop' }; } },
         payload: { systemPrompt: '系统', userPrompt: '任务' }, isPlainTextRender: true,

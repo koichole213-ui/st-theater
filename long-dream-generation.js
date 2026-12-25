@@ -1,3 +1,4 @@
+import { createStoryRetry } from './story-retry.js';
 import {
     LONG_DREAM_DRAFT_RESUME_STAGE,
     LONG_DREAM_DRAFT_STATUS,
@@ -104,6 +105,7 @@ export function createLongDreamGenerationController({
         instruction,
         chapterTitle = '',
         targetChars,
+        storyRetry,
         autoContinue = false,
         maxRounds = 3,
         maxOptionalContextChars = 32000,
@@ -156,6 +158,7 @@ export function createLongDreamGenerationController({
         const completionChars = targetCompletionChars(target);
         let accumulatedText = existingDraftText;
         let roundBaseText = accumulatedText;
+        const retryBody = createStoryRetry(storyRetry, message => globalThis.toastr?.info?.(message));
         let streamedText = '';
         let unsavedRendered;
         let customTagRecovered = currentRecord.draft?.formatRecovered === 'custom-tag';
@@ -292,7 +295,7 @@ export function createLongDreamGenerationController({
                     });
 
                     let roundRequestActive = true;
-                    try { requestResult = await requestChapter({
+                    try { requestResult = await retryBody(markChunk => requestChapter({
                         systemPrompt: payload.systemPrompt,
                         userPrompt: payload.userPrompt,
                         messages,
@@ -305,6 +308,7 @@ export function createLongDreamGenerationController({
                         apiRoute,
                         onChunk: cumulativeText => {
                             if (!roundRequestActive || controller.signal.aborted || !ownsRun()) return;
+                            markChunk?.();
                             streamedText = String(cumulativeText || '');
                             const draftText = composeDraftText(roundBaseText, streamedText);
                             if (active && cleanText(streamedText)) {
@@ -319,6 +323,10 @@ export function createLongDreamGenerationController({
                             });
                             checkpointWritingDraft(false);
                         },
+                    }), {
+                        signal: controller.signal, owns: ownsRun,
+                        text: value => value?.text ?? value ?? streamedText,
+                        live: () => streamedText,
                     }); } finally { roundRequestActive = false; }
                     if (controller.signal.aborted || !ownsRun()) throw new DOMException('Aborted', 'AbortError');
                     streamedText = String(requestResult?.text ?? requestResult ?? streamedText);

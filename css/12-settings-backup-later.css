@@ -610,3 +610,7 @@ body :is(.popup,dialog.popup):has(.theater-tag-manager-popup) :is(.popup-control
 .archive-candidate-heading b{color:var(--t-fg);overflow-wrap:anywhere}
 .archive-samples li>span{min-width:0}
 .theater-backup-dialog .archive-scope,.theater-backup-dialog .archive-state,.theater-backup-dialog .archive-candidate{text-align:left}
+
+.theater-popup [data-server-retention][hidden] { display:none!important; }
+.theater-popup [data-config-section="generation"] .theater-config-setting-copy small, .theater-popup [data-server-retention] small,
+.theater-popup [data-legacy-list] { text-align:left; }

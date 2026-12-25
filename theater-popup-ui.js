@@ -1,3 +1,4 @@
+import { storyRetryHTML } from './story-retry.js';
 import { apiChannelSettingsHTML } from './api-channel-settings.js';
 import { promptInspectorHTML } from './prompt-inspector-ui.js';
 import { releaseNotesHTML, latestReleaseVersion, hasUnreadRelease } from './release-notes.js';
@@ -602,7 +603,7 @@ function buildPopupHTML(initialTab = runtime.settings.lastTheaterTab) {
                     <button type="button" data-theater-number-step="1" data-theater-number-target="theater-max-auto-rounds" aria-label="增加一轮">＋</button>
                 </div>
             </div>
-
+            ${storyRetryHTML(runtime.settings.storyRetry)}
         </div>
         ${configGroupEnd}
         </div>

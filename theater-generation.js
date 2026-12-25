@@ -1,3 +1,4 @@
+import { createStoryRetry } from './story-retry.js';
 import { activeRelayout, resultRelayoutTarget, syncResultRelayout } from './manual-relayout.js';
 import { assertHtmlIntegrity, recoverHtmlText } from './html-integrity.js';
 import { estimateTavernTexts } from './tavern-token-counter.js';
@@ -920,6 +921,7 @@ async function runGeneration(instruction, isAuto, sourceTags = []) {
 
     try {
         let firstHtml = '';
+        const retryBody = createStoryRetry(runtime.settings.storyRetry, message => globalThis.toastr?.info?.(message));
         let formatRecovered;
         let roundPayload = payload;
         while (true) {
@@ -950,21 +952,28 @@ async function runGeneration(instruction, isAuto, sourceTags = []) {
                 inspectionRound: round,
                 inspectionLabel: round === 1 ? (contCtx ? '普通续写' : '普通生成') : '自动补写',
             };
-            const result = await runtime.requestConfiguredGenerationApi({
-                apiRoute,
-                ctx,
-                systemPrompt,
-                userPrompt: prompt,
-                onChunk,
-                signal: generationAbortController.signal,
-                requestOptions,
-            });
-            if (generationAbortController.signal.aborted || !ownsGeneration()) throw new DOMException('Aborted', 'AbortError');
-            // “内容排除”里的标签，生成的正文里也去掉；正文被整段包在这种标签里时只去掉标签、保留文字并提示。
-            const excluded = stripExcludedOutputTags(typeof result === 'string' ? result : result?.text, runtime.settings?.contextExclusionRules);
-            const output = finalStoryOutput(excluded.text, {
-                plainText: round !== 1 || isPlainTextRender, formatRecovered: result?.formatRecovered,
-                onKeptTrailing: chars => runtime.runtimeLog('warn', '正文有一段写在 </content> 后面，已接在正文末尾保留', { round, chars }),
+            const { result, excluded, output } = await retryBody(async markChunk => {
+                const result = await runtime.requestConfiguredGenerationApi({
+                    apiRoute,
+                    ctx,
+                    systemPrompt,
+                    userPrompt: prompt,
+                    onChunk: chunk => { markChunk?.(); onChunk(chunk); },
+                    signal: generationAbortController.signal,
+                    requestOptions,
+                });
+                if (generationAbortController.signal.aborted || !ownsGeneration()) throw new DOMException('Aborted', 'AbortError');
+                // “内容排除”里的标签，生成的正文里也去掉；正文被整段包在这种标签里时只去掉标签、保留文字并提示。
+                const excluded = stripExcludedOutputTags(typeof result === 'string' ? result : result?.text, runtime.settings?.contextExclusionRules);
+                const output = finalStoryOutput(excluded.text, {
+                    plainText: round !== 1 || isPlainTextRender, formatRecovered: result?.formatRecovered,
+                    onKeptTrailing: chars => runtime.runtimeLog('warn', '正文有一段写在 </content> 后面，已接在正文末尾保留', { round, chars }),
+                });
+                return { result, excluded, output };
+            }, {
+                signal: generationAbortController.signal, owns: ownsGeneration,
+                text: value => htmlToPlainText(value.output.text) || value.output.text,
+                live: () => currentRoundStreamText,
             });
             const responseText = output.text;
             if (output.formatRecovered) formatRecovered = output.formatRecovered;
