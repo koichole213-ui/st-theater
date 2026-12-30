@@ -109,8 +109,18 @@ function bindEvents() {
         runtime.closeResultActions();
     });
     $(window).off('resize.tra').on('resize.tra', runtime.positionResultToolbox);
+    $d.off('beforeinput.tii').on('beforeinput.tii', '#theater-instruction', function () {
+        // Leaving a blank continuation keeps the earlier draft for reopening, not for new typing.
+        if (!this.value && !runtime.continuationSession) delete runtime.settings.lastInstructionSource;
+    });
     $d.off('input.tii').on('input.tii', '#theater-instruction', function () {
-        if (runtime.continuationSession) runtime.continuationSession.direction = String($(this).val() || '');
+        const session = runtime.continuationSession;
+        const priorSource = session ? session.directionSource : runtime.settings.lastInstructionSource;
+        if (session) session.direction = String($(this).val() || '');
+        const source = this.value.trim() && priorSource ? { ...priorSource, localEdited: true } : undefined;
+        if (session) session.directionSource = source;
+        if (source) runtime.settings.lastInstructionSource = source;
+        else delete runtime.settings.lastInstructionSource;
         runtime.settings.lastInstruction = $(this).val();
         if (!runtime.continueContext && String($(this).val()) !== runtime.activeInstructionContent) {
             runtime.settings.lastInstructionTags = [];

@@ -6,7 +6,7 @@ export const THEATER_WIDE_QUERY = '(min-width: 1001px)';
 
 export const THEATER_NAV_GROUPS = [
     { label: '写作', tabs: ['generate', 'long-dream'] },
-    { label: '素材', tabs: ['setting', 'dialogue', 'rules'] },
+    { label: '素材', tabs: ['setting', 'dialogue', 'rules', 'community'] },
     { label: '作品', tabs: ['history'] },
     { label: '外观与维护', tabs: ['theme', 'diagnostics', 'config'] },
 ];
@@ -17,6 +17,7 @@ export const THEATER_PAGES = {
     setting: { label: '设定', icon: 'fa-book-open', hint: '预设 · 世界书', desc: '生成预设、文风补充和世界书' },
     dialogue: { label: '对话', icon: 'fa-comments', hint: '人设 · 聊天前文', desc: 'User 人设，以及要带进去多少聊天前文' },
     rules: { label: '规则', icon: 'fa-list-check', hint: '指令与排版模板', desc: '常用指令模板，和把正文排成网页的排版规则' },
+    community: { label: '社区', icon: 'fa-users', hint: '发现与分享指令', desc: '千夜浮梦指令社区' },
     history: { label: '历史', icon: 'fa-clock-rotate-left', hint: '存下的作品', desc: '点过「保存」的作品都在这里，可以按文件夹、角色、标签找' },
     theme: { label: '美化', icon: 'fa-palette', hint: '外观 · 字号', desc: '插件外观：风格、自定义 CSS、字号' },
     diagnostics: { label: '诊断', icon: 'fa-stethoscope', hint: '报错时来这里', desc: '运行日志、诊断报告、常见问题，报错时来这里' },

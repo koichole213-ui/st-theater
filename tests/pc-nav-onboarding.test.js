@@ -7,9 +7,9 @@ import { ONBOARDING_STEPS, shouldAutoStartOnboarding } from '../theater-onboardi
 import { readStyles } from './styles.js';
 import { readTheaterImplementation, runInNewContext } from './theater-source.js';
 
-const TABS = ['generate', 'long-dream', 'setting', 'dialogue', 'rules', 'history', 'theme', 'diagnostics', 'config'];
+const TABS = ['generate', 'long-dream', 'setting', 'dialogue', 'rules', 'community', 'history', 'theme', 'diagnostics', 'config'];
 
-test('导航：九个页面按原顺序分四组，每页都有图标、小字和页面说明', () => {
+test('导航：十个页面按约定顺序分四组，每页都有图标、小字和页面说明', () => {
     assert.deepEqual(THEATER_NAV_GROUPS.flatMap(group => group.tabs), TABS);
     assert.deepEqual(THEATER_NAV_GROUPS.map(group => group.label), ['写作', '素材', '作品', '外观与维护']);
     for (const tab of TABS) {

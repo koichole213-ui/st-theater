@@ -78,6 +78,7 @@ test('长梦首帧使用当前页面，慢资料完成后不重建输入或抢�
         let longDreamWorkspaceSection = 'definition', longDreamView = 'detail', activeLongDreamId = 'dream';
         let longDreamWorkLevel = 'list', activeLongDreamChapterId = null;
         let activeTheaterPopupSession = null, instructionSweepCleanup = null, wbSearch = '', presetSearch = '';
+        const mountCommunity = () => null;
         let resultSwipeCleanup = null, resultReader = null;
         const longDreamCache = [{ id: 'dream', chapters: [] }];
         const longDreamGenerationController = null, longDreamChapterEditController = null;

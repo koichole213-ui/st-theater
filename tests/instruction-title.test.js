@@ -33,7 +33,7 @@ test('存为模板保存识别结果与开关，无标题沿用编号默认名�
         const original = '没有标题的完整指令';
         const settings = { instructionTemplates: [{ name: '已有模板', content: '已有内容' }], instructionTags: [], autoRecognizeInstructionTitle: false };
         let saved = 0;
-        const scope = { settings, TAG_UNCATEGORIZED: '未分类',
+        const scope = { settings, continuationSession: null, TAG_UNCATEGORIZED: '未分类',
             $: () => ({ val: () => original }), knownInstructionTags: () => [], normalizeTagFilter: () => [],
             normalizeTagList: v => v, mergeTagLists: (_, tags) => tags,
             chooseTagsWithNew: async options => {

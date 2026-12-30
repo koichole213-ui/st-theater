@@ -316,6 +316,10 @@ function buildPopupHTML(initialTab = runtime.settings.lastTheaterTab) {
     </div>
 
     <!-- ===== 4. 历史 ===== -->
+    <div class="theater-panel${activeTabClass('community')}" data-panel="community">
+        <div class="qy-community qy-feed"></div>
+    </div>
+    <div class="qy-community qy-dialogs"><dialog aria-labelledby="qy-dialog-title"></dialog></div>
     <div class="theater-panel${activeTabClass('history')}${runtime.histBatchMode ? ' is-batch-managing' : ''}" data-panel="history">
         <div class="theater-section">
             <div class="theater-history-top-bar theater-history-collection-bar">

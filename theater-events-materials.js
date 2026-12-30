@@ -251,7 +251,12 @@ export function bindMaterialEvents(runtime, $d) {
             if (!ok) return;
             $('#theater-instruction').val('');
             runtime.settings.lastInstruction = '';
-            if (runtime.continuationSession) runtime.continuationSession.direction = '';
+            delete runtime.settings.lastInstructionSource;
+            document.querySelector('.qy-undo')?.remove();
+            if (runtime.continuationSession) {
+                runtime.continuationSession.direction = '';
+                delete runtime.continuationSession.directionSource;
+            }
             runtime.settings.lastInstructionTags = [];
             runtime.setActiveInstructionTags([], '');
             runtime.save();
@@ -267,6 +272,8 @@ export function bindMaterialEvents(runtime, $d) {
         if (t) {
             $('#theater-instruction').val(t.content);
             runtime.settings.lastInstruction = t.content;
+            runtime.settings.lastInstructionSource = t.source;
+            document.querySelector('.qy-undo')?.remove();
             runtime.setActiveInstructionTags(itemTags(t, runtime.knownInstructionTags()), t.content);
             runtime.clearContinueMode({ silent: true });
             runtime.save();
@@ -294,6 +301,11 @@ export function bindMaterialEvents(runtime, $d) {
     });
     $('.theater-panels-wrapper').off('scroll.timoreclose').on('scroll.timoreclose', runtime.closeInstructionActionMenus);
     $(window).off('resize.timoreclose').on('resize.timoreclose', runtime.closeInstructionActionMenus);
+    $d.off('click.tiCommunity').on('click.tiCommunity', '.theater-inst-community', function () {
+        const item = runtime.settings.instructionTemplates[$(this).data('index')];
+        runtime.closeInstructionActionMenus();
+        if (item) runtime.community?.templateMenu(item);
+    });
     $d.off('click.tie').on('click.tie', '.theater-inst-edit', async function () {
         const idx = $(this).data('index');
         const tpl = runtime.settings.instructionTemplates[idx];
@@ -316,6 +328,7 @@ export function bindMaterialEvents(runtime, $d) {
         const newContent = contentEl?.value?.trim() || '';
         if (!newName || !newContent) { toastr.warning('名称和内容不能为空'); return; }
         tpl.name = newName;
+        if (tpl.source && tpl.content !== newContent) tpl.source = { ...tpl.source, localEdited: true };
         tpl.content = newContent;
         runtime.save();
         runtime.refreshInstUI();

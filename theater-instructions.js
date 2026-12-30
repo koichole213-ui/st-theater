@@ -52,7 +52,12 @@ function rollRandomInstruction() {
     const t = pool[Math.floor(Math.random() * pool.length)];
     $('#theater-instruction').val(t.content);
     runtime.settings.lastInstruction = t.content;
-    if (runtime.continuationSession) runtime.continuationSession.direction = t.content;
+    runtime.settings.lastInstructionSource = t.source;
+    document.querySelector('.qy-undo')?.remove();
+    if (runtime.continuationSession) {
+        runtime.continuationSession.direction = t.content;
+        runtime.continuationSession.directionSource = t.source;
+    }
     setActiveInstructionTags(itemTags(t, runtime.knownInstructionTags()), t.content);
     runtime.save();
     runtime.scheduleTokenEstimate();
@@ -107,6 +112,7 @@ function renderInstList(arr) {
             <div class="theater-inst-actions">
                 <span class="theater-inst-edit" data-index="${i}" title="编辑" aria-label="编辑模板"><i class="fa-solid fa-pen"></i></span>
                 <span class="theater-inst-tags" data-index="${i}" title="编辑标签" aria-label="编辑模板标签"><i class="fa-solid fa-tags"></i></span>
+                <button type="button" class="theater-inst-community theater-inst-edit-action" data-index="${i}" title="更多" aria-label="更多"><i class="fa-solid fa-ellipsis"></i></button>
                 <span class="theater-inst-delete" data-index="${i}" title="删除" aria-label="删除模板"><i class="fa-solid fa-xmark"></i></span>
             </div>
         </div>
@@ -670,6 +676,7 @@ function applyBulkTagOperation(tags, operation) {
 async function saveInstructionTpl() {
     const c = $('#theater-instruction').val().trim();
     if (!c) { toastr.warning('请先在「生成」页输入指令'); return; }
+    const origin = runtime.continuationSession ? runtime.continuationSession.directionSource : runtime.settings.lastInstructionSource;
     const count = (runtime.settings.instructionTemplates || []).length + 1;
     const defaultName = `小剧场模板 ${count}`;
     const currentFilter = normalizeTagFilter(runtime.settings.instructionTagFilter, runtime.knownInstructionTags());
@@ -687,6 +694,7 @@ async function saveInstructionTpl() {
     const tags = mergeTagLists([], selection.tags, runtime.settings.instructionTags);
     runtime.settings.autoRecognizeInstructionTitle = selection.autoRecognizeTitle === true;
     const tpl = { name: selection.name, content: selection.content ?? c, tags };
+    if (origin) tpl.source = { ...origin, localEdited: !!origin.localEdited || tpl.content !== c };
     runtime.settings.instructionTemplates.push(tpl);
     runtime.save(); runtime.refreshInstUI();
     toastr.success(tags.length ? `已保存 · ${tags.join('、')}` : '已保存为未分类');

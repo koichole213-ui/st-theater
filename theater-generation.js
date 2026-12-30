@@ -537,6 +537,7 @@ function showContinuationVersion(index) {
     runtime.lastGeneratedText = version.text;
     runtime.currentOutputMode = version.mode;
     $('#theater-instruction').val(runtime.continuationSession.direction);
+    runtime.continuationSession.directionSource = version.directionSource;
     runtime.setActiveInstructionTags(version.tags || runtime.continuationSourceTags, version.instruction || '');
     runtime.showInIframe(version.html, version.mode);
     $('#theater-output-section').show();
@@ -549,6 +550,13 @@ function showContinuationVersion(index) {
 
 // @theater-source-begin clearContinueMode
 function clearContinueMode({ silent = false } = {}) {
+    if (!silent && runtime.continuationSession?.direction) {
+        const { direction, directionSource } = runtime.continuationSession;
+        if (directionSource || runtime.settings.lastInstructionSource) {
+            runtime.settings.lastInstruction = direction;
+            runtime.settings.lastInstructionSource = directionSource;
+        }
+    }
     runtime.continueContext = '';
     runtime.continuationSession = null;
     runtime.continuationSourceTags = [];
@@ -718,6 +726,7 @@ function startContinue(html, tags = [], { sourceLabel = '当前小剧场', segme
     if (!plainText) { toastr.warning('没有可续写的内容'); return; }
 
     const rounds = normalizeContinuationRounds(sourceRounds).map(prepareContinuationContext).filter(Boolean);
+    runtime.community?.resetUndo();
     runtime.continuationSession = createContinuationSession({ sourceText: plainText, sourceRounds: rounds, sourceLabel, segment });
     runtime.continuationSession.historyMetadata = continuationHistoryMetadata(sourceItem || { html, title: sourceLabel, tags, continuationRounds: sourceRounds, mode: runtime.currentOutputMode });
     runtime.continueContext = runtime.continuationSession.source.text;
@@ -765,7 +774,12 @@ async function generateTheater() {
         runtime.settings.manualTargetEnabled = $('#theater-manual-target-enabled').is(':checked');
         runtime.settings.manualTargetChars = normalizeManualTarget($('#theater-manual-target-chars').val());
     }
-    if (typedInstruction) runtime.settings.lastInstruction = typedInstruction;
+    if (typedInstruction) {
+        runtime.settings.lastInstruction = typedInstruction;
+        if (runtime.continuationSession) {
+            runtime.settings.lastInstructionSource = runtime.continuationSession.directionSource;
+        }
+    }
     runtime.save();
     const sourceTags = runtime.continueContext
         ? runtime.continuationSourceTags
@@ -785,6 +799,7 @@ async function runGeneration(instruction, isAuto, sourceTags = []) {
     const contCtx = isAuto ? '' : runtime.continueContext;  // 自动生成永远是全新的，不掺手动的续写上下文
     const continuationRun = !isAuto && contCtx ? runtime.continuationSession : null;
     const continuationDirection = continuationRun?.direction || '';
+    const directionSource = continuationRun?.directionSource;
     const generationRoles = continuationRun ? normalizeRoleSources(continuationRun.historyMetadata?.roleSources) : captureHistoryRoles(SillyTavern.getContext());
     const plannedTargetWordCount = resolveTargetWordCount(instruction, {
         manualEnabled: runtime.settings.manualTargetEnabled,
@@ -1118,6 +1133,7 @@ async function runGeneration(instruction, isAuto, sourceTags = []) {
                 resultId, ...(layoutSource ? { layoutSource } : {}),
                 ...continuationRun.historyMetadata,
                 html: runtime.lastGeneratedHtml, text: newText, mode: runtime.currentOutputMode, continuationRounds,
+                ...(directionSource ? { directionSource } : {}),
                 direction: continuationDirection, instruction, tags: [...sourceTags], sourceConfig: generationSourceConfig, roleSources: generationRoles,
             });
         }
@@ -1223,6 +1239,7 @@ async function runGeneration(instruction, isAuto, sourceTags = []) {
                     html: runtime.lastGeneratedHtml, text: partialText, mode: runtime.currentOutputMode,
                     ...(recoveredText ? { formatRecovered: err.formatRecovered } : {}),
                     continuationRounds: continuationRoundHistory(continuationRun.source.rounds, [...runtime.currentGenerationJob.segments, recoveredText || liveBodyText].map(prepareContinuationContext)),
+                    ...(directionSource ? { directionSource } : {}),
                     direction: continuationDirection, instruction, tags: [...sourceTags], sourceConfig: generationSourceConfig, roleSources: generationRoles, complete: false,
                 });
             }

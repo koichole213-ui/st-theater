@@ -83,7 +83,7 @@ import { TAG_UNCATEGORIZED, cleanTagName, itemTags, matchesTagFilter, mergeTagLi
 import { waitForPopupElements, withPreservedPopupViewport } from './popup-lifecycle.js';
 
 const MODULE_NAME = 'theater_generator';
-const VERSION = '5.0.1c';
+const VERSION = '5.0.1d';
 const LONG_DREAM_OPTIONAL_CONTEXT_CHAR_BUDGET = 32000;
 let latestRemoteVersion = null;
 let installedBranchHasUpdate = false;
@@ -257,7 +257,7 @@ const longDreamCanonSuggestionState = {
     requestId: 0,
 };
 
-const THEATER_TAB_NAMES = new Set(['generate', 'long-dream', 'setting', 'dialogue', 'rules', 'history', 'theme', 'diagnostics', 'config']);
+const THEATER_TAB_NAMES = new Set(['generate', 'long-dream', 'setting', 'dialogue', 'rules', 'community', 'history', 'theme', 'diagnostics', 'config']);
 // @theater-source-group 5
 async function init() {
     const ctx = SillyTavern.getContext();

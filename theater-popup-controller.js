@@ -1,5 +1,6 @@
 import { refreshPromptInspector } from './prompt-inspector-ui.js';
 // theater-popup-controller: receives live state and cross-feature callbacks from index.js.
+import { mountCommunity } from './theater-community.js';
 import { closeHistoryMenus } from './history-menus.js';
 import { waitForPopupElements } from './popup-lifecycle.js';
 import { activeRelayout, cancelManualRelayout } from './manual-relayout.js';
@@ -31,6 +32,7 @@ function activateTheaterTab(tabName, { persist = true, resetScroll = true } = {}
         const panels = document.querySelector('.theater-panels-wrapper');
         if (panels) panels.scrollTop = 0;
     }
+    runtime.community?.activate(tab);
     if (tab === 'diagnostics') { runtime.renderRuntimeLog(); refreshPromptInspector(document); }
     if (tab === 'long-dream') runtime.renderLongDreamPanel();
 }
@@ -53,6 +55,8 @@ async function openTheaterPopup(initialTabOverride = '') {
         if (runtime.activeTheaterPopupSession !== session) return;
         runtime.activeTheaterPopupSession = null;
         runtime.closeOnboarding();
+        runtime.community?.destroy();
+        runtime.community = null;
         cancelManualRelayout(runtime);
         runtime.closeInstructionActionMenus();
         closeHistoryMenus();
@@ -87,6 +91,8 @@ async function openTheaterPopup(initialTabOverride = '') {
     }
     runtime.setBallDot(false);  // 看过了，红点熄灭
     // 搜索框是重建的空框，过滤词也要跟着清，不然看起来"列表少了一截"
+    runtime.community = mountCommunity(runtime);
+    runtime.community?.activate(initialTab);
     runtime.wbSearch = '';
     runtime.presetSearch = '';
     try {

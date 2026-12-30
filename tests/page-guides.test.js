@@ -1,4 +1,4 @@
-// 九个页面的「这页怎么用」（4.4.9c，文字按 2026-11-20 禾禾在设计稿上定的版本）。
+// 十个页面的「这页怎么用」（4.4.9c，文字按 2026-11-20 禾禾在设计稿上定的版本）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,11 +10,11 @@ import { readTheaterImplementation, runInNewContext } from './theater-source.js'
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
-test('九个页面都有引导，步数和定稿一致，每步都有标题和说明', () => {
+test('十个页面都有引导，步数和定稿一致，每步都有标题和说明', () => {
     const tabs = THEATER_NAV_GROUPS.flatMap(group => group.tabs);
     assert.deepEqual(Object.keys(PAGE_GUIDES).sort(), [...tabs].sort());
     const counts = Object.fromEntries(tabs.map(tab => [tab, PAGE_GUIDES[tab].length]));
-    assert.deepEqual(counts, { generate: 6, 'long-dream': 6, setting: 5, dialogue: 4, rules: 4, history: 4, theme: 3, diagnostics: 5, config: 7 });
+    assert.deepEqual(counts, { generate: 6, 'long-dream': 6, setting: 5, dialogue: 4, rules: 4, community: 3, history: 4, theme: 3, diagnostics: 5, config: 7 });
     for (const tab of tabs) {
         for (const step of PAGE_GUIDES[tab]) {
             assert.ok(step.title && step.body, `${tab}: ${step.title}`);

@@ -1,3 +1,4 @@
+import { cleanSource } from './community-library.js';
 export const INSTRUCTION_BACKUP_FORMAT = 'st-theater-instructions';
 export const INSTRUCTION_BACKUP_VERSION = 3;
 
@@ -26,6 +27,9 @@ export function createInstructionBackup(tags = [], templates = []) {
                 name: String(item.name || '未命名指令').trim() || '未命名指令',
                 content: String(item.content || ''),
             };
+            const source = cleanSource(item.source);
+            if (source) template.source = source;
+            else if (item.source?.provider === 'community') throw Error('社区来源字段不完整');
             template.tags = cleanTags(item.tags);
             const group = cleanGroupName(item.group);
             if (!template.tags.length && group) template.tags = [group];

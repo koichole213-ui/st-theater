@@ -40,6 +40,11 @@ export const PAGE_GUIDES = {
         { pick: ['#theater-render-select'], title: '渲染规则模板', body: '决定作品排成什么样。内置有：默认（移动端 / PC 端）、纯文字（亮色 / 暗色夜读）、剧情自适应三档（灵动排版 / 沉浸互动 / 大胆实验）、小手机（聊天·动态）。也能新建自己的模板。' },
         { pick: [], title: '生成页双模板', body: '最常用的两个，可以在 设置 → 生成控制 里设成生成页的 A / B，一键切换。' },
     ],
+    community: [
+        { pick: ['.qy-feed'], title: '连接社区', body: '在网页版的「插件连接」获取小剧场社区配对码，在这里输入。只在当前酒馆页面保持连接。' },
+        { pick: ['.qy-feed .actions'], title: '使用指令', body: '立即使用只填入生成页。加入指令库可以自己选标签，留空就存到未分类。' },
+        { pick: ['.qy-feed .toolbar'], title: '待导入与投稿', body: '网页发来的指令在待导入里。自己的模板也可以从指令库的更多菜单投稿。' },
+    ],
     history: [
         { pick: ['#theater-history-search'], title: '搜索与筛选', body: '这里只有点过「保存」的作品。可以搜标题和文件夹，按角色、标签筛选。' },
         { pick: ['#theater-history-list .theater-history-item', '#theater-history-list'], title: '作品卡片', body: '点一篇打开阅读。卡片菜单里能改名、改标签、指定角色、移到文件夹、导出 HTML、删除。' },
