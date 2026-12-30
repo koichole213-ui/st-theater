@@ -83,6 +83,27 @@ test('配对已经发出后即使断网也不重试，两个站均不可用或�
     assert.deepEqual(calls, ['snapshot','pair','snapshot','snapshot','snapshot']);
 });
 
+test('Discord 限流时显示等待秒数，保留插件配对，恢复后不重发配对码', async t => {
+    const client = communityClient();
+    let pairs = 0, reads = 0;
+    t.mock.method(globalThis, 'fetch', async (_, options) => {
+        if (JSON.parse(options.body).action === 'pair') {
+            pairs++;
+            return Response.json({ ticket: 'fixture' });
+        }
+        if (!options.headers['X-Session']) return Response.json({error:true}, {status:401});
+        if (++reads === 1) return Response.json({error:true, retryAfter:12}, {status:503});
+        if (reads === 2) return Response.json({error:true}, {status:503});
+        return Response.json({ok:true});
+    });
+    await client.call('pair');
+    await assert.rejects(client.call('snapshot'), /Discord.*12 秒.*重新加载/);
+    assert.ok(client.connected);
+    await assert.rejects(client.call('snapshot'), /Discord.*稍后/);
+    assert.ok((await client.call('snapshot')).ok);
+    assert.equal(pairs, 1);
+});
+
 test('上一账号的最近标签请求迟到，不能断开新配对', async t => {
     const client = communityClient();
     let finish;

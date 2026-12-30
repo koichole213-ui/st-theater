@@ -63,6 +63,14 @@ export function communityClient() {
             // A delayed response from a previous account must not disconnect a new pairing.
             if (signal?.aborted || current !== device) throw Error('连接已改变');
             if (res.status === 401 || res.status === 423) device = '';
+            if (res.status === 503 && !pairing) {
+                const wait = (await res.json().catch(() => null))?.retryAfter;
+                if (signal?.aborted || current !== device) throw Error('连接已改变');
+                const reason = Number.isSafeInteger(wait) && wait > 0
+                    ? 'Discord 身份验证请求过于频繁，请在 ' + wait + ' 秒后'
+                    : '暂时无法验证 Discord 身份，请稍后';
+                throw Error(action === 'snapshot' ? '已配对，无需重新取码。' + reason + '重新加载社区' : reason + '重试');
+            }
             if (!res.ok) throw Error(({
                 401: '连接已过期，请重新配对',
                 403: pairing ? '请使用两分钟内获取的小剧场社区配对码' : '当前账号无权执行此操作',
