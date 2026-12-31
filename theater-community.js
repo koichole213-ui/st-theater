@@ -1,3 +1,4 @@
+import {masked,gallery,mountMedia,composeMedia,selectedMedia,plainText} from './community-media.js';
 import { communityClient, visiblePosts } from './community-client.js';
 import { cleanSource, findWork, workSource, storeInstruction, savedInTavern } from './community-library.js';
 import { rankFeed, interests, recordSignal } from './community-ranking.js';
@@ -86,10 +87,10 @@ export function mountCommunity(runtime) {
 const actions=p=>'<div class="actions">'+(inLib(p)?b('rules',ic('check')+' 已入库','btn soft'):b('add:'+p.id,ic('plus')+' 加入指令库','btn'))+b('use:'+p.id,ic('wand-magic-sparkles')+' 立即使用','btn primary')+'</div>'
 const byline=p=>'<div class="row">'+author(p)+follow(p.a)+icon('more:'+p.id,'ellipsis','更多操作')+'</div>'
 function card(p){
- return '<article class="tile post">'+byline(p)+b('view:'+p.id,'<h2>'+esc(p.title)+'</h2><p class="lead">'+esc(p.lead)+'</p>','openpost')+tags(p)+'<div class="row bottom">'+reactions(p)+actions(p)+'</div></article>'
+ return '<article class="tile post">'+byline(p)+b('view:'+p.id,'<h2>'+esc(p.title)+'</h2><p class="lead">'+masked(p.body,160)+'</p>','openpost')+gallery(p.id,p.media)+tags(p)+'<div class="row bottom">'+reactions(p)+actions(p)+'</div></article>'
 }
  function full(p){
- return '<div class="full">'+byline(p)+'<h2>'+esc(p.title)+'</h2>'+tags(p)+'<p class="bodytext">'+esc(p.body)+'</p><div class="row minor">'+reactions(p)+b('rights:'+p.id,'创作许可 '+ic('angle-right'),'textbtn')+'</div></div>'
+ return '<div class="full">'+byline(p)+'<h2>'+esc(p.title)+'</h2>'+tags(p)+'<p class="bodytext">'+masked(p.body)+'</p>'+gallery(p.id,p.media)+'<div class="row minor">'+reactions(p)+b('rights:'+p.id,'创作许可 '+ic('angle-right'),'textbtn')+'</div></div>'
 }
 const blank=(text,act='clear',label='查看推荐')=>'<div class="empty"><div>'+ic('feather-pointed')+'</div><p>'+text+'</p>'+b(act,label)+'</div>'
  function aside(){
@@ -136,6 +137,7 @@ function top(){
    const more=list.length>limit?b('next','加载更多','btn qy-more'):''
    const content=!list.length?blank(tab==='收藏'?'还没有符合条件的收藏':tab==='关注'?'暂时没有关注作者的作品':'暂时没有找到匹配的指令'):'<div class="dual"><div class="stream">'+join(list.slice(0,limit),card)+more+'</div>'+aside()+'</div>'
    $('.qy-results').innerHTML=scope+content
+   mountMedia(feed,api,inform,signal)
  }
  function clear(){q='';chosen=[];profile=null;tab='推荐';limit=20}
  function describe(){
@@ -201,6 +203,7 @@ function top(){
    followers=new Set(next.mine.follow)
    starred=new Set(next.mine.save)
    liked=new Set(next.mine.like)
+   if(next.membershipUnavailable&&!state?.membershipUnavailable)globalThis.toastr?.info('暂时无法验证社群身份，先显示分区公开作品')
    state=next
    queue=next.mine.sent.map(post=>({post}))
    feedOrder=null
@@ -208,8 +211,10 @@ function top(){
    draw()
  }
 
-function view(p,comments=false){
- panel('指令详情',full(p)+'<div class="replies"><h4>评论 · '+p.comments.length+'</h4>'+join(p.comments,([i,t])=>'<div class="comment">'+author({a:i},false)+'<p>'+esc(t)+'</p></div>')+'<div class="row"><input class="field" id="qy-reply" placeholder="写下你的评论" maxlength="500">'+b('send:'+p.id,'发送','btn soft')+'</div></div>',actions(p),'',true)
+function view(p,comments=false,images=[]){
+ panel('指令详情',full(p)+'<div class="replies"><h4>评论 · '+p.comments.length+'</h4>'+join(p.comments,([i,t,media])=>'<div class="comment">'+author({a:i},false)+'<p>'+masked(t)+'</p>'+gallery(p.id,media)+'</div>')+'<div class="row"><input class="field" id="qy-reply" placeholder="写下你的评论" maxlength="500">'+b('send:'+p.id,'发送','btn soft')+'</div></div>',actions(p),'',true)
+ mountMedia(dlg,api,inform,signal)
+ composeMedia($('#qy-reply'),inform,api,images)
  if(comments){$('.scroll').scrollTop=$('.scroll').scrollHeight;$('#qy-reply').focus({preventScroll:true})}
 }
 function filterPanel(){
@@ -366,7 +371,7 @@ function filterPanel(){
    update()
  }
  let composerTags
- function share(item,restoredTags){
+ function share(item,restoredTags,images=[]){
    if(!state||!client.connected){
      initialTemplate=item
      closeBox()
@@ -378,6 +383,7 @@ function filterPanel(){
    const scope='<h4>可见范围</h4><p class="note">不选社群则发布到'+esc(state.zone)+'专区</p>'+
      join(state.groups,(g,i)=>'<label class="check"><input type="checkbox" data-group="'+i+'">'+esc(g)+'</label>')
  panel('分享原创指令','<label class="label">作品名称<input id="qy-title" class="field" maxlength="60" placeholder="给它起个名字" value="'+esc(submitting.title)+'"></label><label class="label">指令正文<textarea id="qy-text" class="field" rows="6" maxlength="8000" placeholder="填写要分享的指令">'+esc(submitting.body)+'</textarea></label><label class="label" for="qy-tags">标签</label>'+tagField('qy-tags')+'<div class="formtwo">'+join(modes,([label,...values],i)=>'<label class="label">'+label+'<select class="field" id="qy-dim'+i+'">'+join(values,v=>'<option>'+v+'</option>')+'</select></label>')+'</div>'+scope+'<h4>创作许可</h4>'+rightsEditor()+'<label class="check"><input type="checkbox" id="qy-own"> 我确认这是我的原创指令</label><small class="note">发布账号　'+esc(who(user))+'</small>',b('close','取消')+b('post','确认发布','btn primary'),'',true)
+   composeMedia($('#qy-text'),inform,api,images)
    const dimensions=modes.map(([, ...options])=>options)
    const setDimension=(i,name)=>{$('#qy-dim'+i).value=name}
    composerTags=attachTagField($('#qy-tags'),{
@@ -398,11 +404,11 @@ function filterPanel(){
    if(tags.length>30||tags.some(t=>t.length>18))throw Error('最多 30 个标签，每个标签不超过 18 字')
    if(runtime.settings.lastInstructionSource&&runtime.settings.lastInstruction?.trim()===raw.trim()||
       templates().some(t=>t.source&&t.content.trim()===raw.trim())||
-      state.posts.some(p=>p.a!==user&&p.raw.trim()===raw.trim()))throw Error('请勿将社区指令作为自己的原创投稿')
+      state.posts.some(p=>p.a!==user&&plainText(p.raw).trim()===plainText(raw).trim()))throw Error('请勿将社区指令作为自己的原创投稿')
    const rights=readRights(dlg)
    const groups=state.groups.filter((g,i)=>dlg.querySelector('[data-group="'+i+'"]').checked)
    const dims=modes.map((_,i)=>value('dim'+i))
-   await api('publish',{title,raw,tags,dims,groups,roles:[],rights,original:true})
+   await api('publish',{title,raw,media:selectedMedia($('#qy-text')),tags,dims,groups,roles:[],rights,original:true})
    closeBox()
    toast('已发布到社区')
    clear()
@@ -517,16 +523,16 @@ function filterPanel(){
      }
      draw()
      if(focus&&dlg.open){
-        view(get(focus.slice(6)))
+        view(get(focus.slice(6)),false,selectedMedia($('#qy-reply')))
         $('#qy-reply').value=current||''
      }
      return
    }
    case 'send':{
-      const body=value('reply').trim()
-      if(!body)throw Error('先写一点内容吧')
-      await api('reply',{id,body})
-      state.posts.find(t=>t.id===id).comments.push([user,body])
+      const body=value('reply').trim(),media=selectedMedia($('#qy-reply'))
+      if(!body&&!media.length)throw Error('先写一点内容吧')
+      const result=await api('reply',{id,body,media})
+      state.posts.find(t=>t.id===id).comments.push([user,body,result.media])
       draw()
       return view(get(id),true)
    }
@@ -567,20 +573,21 @@ function filterPanel(){
      const fields=['title','text','tags',...modes.map((_,i)=>'dim'+i)]
      const values=Object.fromEntries(fields.map(key=>[key,value(key)]))
      const groups=state.groups.filter((_,i)=>dlg.querySelector('[data-group="'+i+'"]').checked)
-     interrupted.set(user,{values,tags:composerTags.tags,rights:readRights(dlg),groups,review:!!$('#qy-scope-review')})
+     interrupted.set(user,{values,media:selectedMedia($('#qy-text')),tags:composerTags.tags,rights:readRights(dlg),groups,review:!!$('#qy-scope-review')})
      return true
    }
    const reply=$('#qy-reply')?.value
-   if(!reply?.trim())return false
+   const media=selectedMedia($('#qy-reply'))
+   if(!reply?.trim()&&!media.length)return false
    const id=Number(dlg.querySelector('[data-do^="send:"]').dataset.do.slice(5))
-   interrupted.set(user,{reply,id,version:get(id)?.version})
+   interrupted.set(user,{reply,id,media,version:get(id)?.version})
    return true
  }
  function restoreDraft(){
    const draft=interrupted.get(user)
    if(!draft)return false
    if(draft.values){
-     share(undefined,draft.tags)
+     share(undefined,draft.tags,draft.media)
      for(const [key,status] of Object.entries(draft.rights)){
        const index=[null,true,false].indexOf(status)
        dlg.querySelector('input[name="qy-permit-'+key+'"][value="'+index+'"]').checked=true
@@ -596,7 +603,7 @@ function filterPanel(){
    }else{
      const post=get(draft.id)
      if(post&&post.version===draft.version){
-       view(post,true)
+       view(post,true,draft.media)
        $('#qy-reply').value=draft.reply
      }else{
        panel('未发送的评论','<p class="note">原作品有变化，请先复制评论。</p><textarea class="field" rows="4" readonly></textarea>')

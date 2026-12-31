@@ -133,6 +133,8 @@ export function communityClient(openStore = deviceStore) {
                 409: '作品有变化，请刷新后重试',
                 423: '此账号当前不可用',
                 429: '操作过于频繁，请稍后再试',
+                428: '请在网页版账号与安全中用 Discord 刷新身份',
+                504: 'Discord 身份验证超时，请稍后重试',
             })[res.status] || '操作未完成，请核对内容后重试');
             const data = await res.json();
             if (signal?.aborted || current !== device) throw Error('连接已改变');

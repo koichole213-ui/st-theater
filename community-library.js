@@ -14,7 +14,7 @@ export function cleanSource(s){
 export function findWork(templates, post) {
     return templates.find(t => t.source?.provider === 'community' &&
         t.source.workId === 'local_' + post.id && t.source.version === post.version &&
-        t.source.authorId === String(post.a) && t.content === post.raw);
+        t.source.authorId === String(post.a) && t.content === plainText(post.raw));
 }
 
 export function workSource(post, received) {
@@ -76,3 +76,5 @@ export async function savedInTavern(template, signal) {
         signal?.removeEventListener('abort', stop);
     }
 }
+
+import {plainText} from './community-media.js';
