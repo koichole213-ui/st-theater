@@ -1,4 +1,4 @@
-// Only the scoped community endpoint accepts SillyTavern origins. Never persist the device ticket.
+// Only the scoped community endpoint accepts SillyTavern origins.
 export const COMMUNITY_SITE = 'https://qianye.lumeng.xyz';
 const backupSite = 'https://qianye-dream.pages.dev';
 const transport = { credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' };
@@ -29,7 +29,60 @@ async function chooseSite(signal) {
     throw Error(signal?.aborted ? '连接已改变' : '社区暂时连不上，未发送配对码，请稍后重试');
 }
 
-export function communityClient() {
+// Keep the restricted device connection out of Tavern settings, exports and sync.
+// IndexedDB belongs to this Tavern origin. Each signed-in Tavern account has its own entry.
+export async function deviceStore(loadUser = () => import('/scripts/user.js')) {
+    const user = await loadUser();
+    const handle = user.getCurrentUserHandle?.();
+    const key = user.accountsEnabled === false ? 'single'
+        : typeof handle === 'string' && handle ? 'account:' + handle : null;
+    if (!key) throw Error('无法识别酒馆账号');
+    const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('qianye.community.devices', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('connections');
+        request.onerror = request.onblocked = () => reject(Error('无法打开本机存储'));
+        request.onsuccess = () => resolve(request.result);
+    });
+    db.onversionchange = () => db.close();
+    function access(change) {
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction('connections', change ? 'readwrite' : 'readonly');
+            const store = tx.objectStore('connections');
+            const read = store.get(key);
+            if (change) read.onsuccess = () => change(store, read.result);
+            tx.oncomplete = () => resolve(read.result);
+            tx.onabort = () => reject(Error('本机存储不可用'));
+        });
+    }
+    return {
+        read: () => access(),
+        save: row => access(store => store.put(row, key)),
+        remove: ticket => access((store, row) => {
+            if (row?.ticket === ticket) store.delete(key);
+        }),
+    };
+}
+
+export function communityClient(openStore = deviceStore) {
+    let storage, restoring;
+    function restore() {
+        return restoring ??= (async () => {
+            try {
+                const store = await openStore();
+                const row = await store.read();
+                storage = store;
+                if (!device && row && [COMMUNITY_SITE, backupSite].includes(row.site)
+                    && typeof row.ticket === 'string' && row.ticket) {
+                    device = row.ticket;
+                    site = row.site;
+                }
+            } catch { /* Restricted storage must not prevent temporary pairing. */ }
+        })();
+    }
+    async function forget(ticket) {
+        device = '';
+        try { await storage?.remove(ticket); } catch { /* Server-side revocation is authoritative. */ }
+    }
     let device = '';
     let site = COMMUNITY_SITE;
     let pending;
@@ -62,14 +115,16 @@ export function communityClient() {
             });
             // A delayed response from a previous account must not disconnect a new pairing.
             if (signal?.aborted || current !== device) throw Error('连接已改变');
-            if (res.status === 401 || res.status === 423) device = '';
+            if (res.status === 401 || res.status === 423) await forget(current);
             if (res.status === 503 && !pairing) {
                 const wait = (await res.json().catch(() => null))?.retryAfter;
                 if (signal?.aborted || current !== device) throw Error('连接已改变');
                 const reason = Number.isSafeInteger(wait) && wait > 0
                     ? 'Discord 身份验证请求过于频繁，请在 ' + wait + ' 秒后'
                     : '暂时无法验证 Discord 身份，请稍后';
-                throw Error(action === 'snapshot' ? '已配对，无需重新取码。' + reason + '重新加载社区' : reason + '重试');
+                const error = Error(action === 'snapshot' ? '已配对，无需重新取码。' + reason + '重新加载社区' : reason + '重试');
+                if (Number.isSafeInteger(wait) && wait > 0) error.retryAfter = wait;
+                throw error;
             }
             if (!res.ok) throw Error(({
                 401: '连接已过期，请重新配对',
@@ -84,8 +139,12 @@ export function communityClient() {
             if (pairing && data.ticket) {
                 device = data.ticket;
                 site = target;
+                if (body.remember && data.remembered && storage) {
+                    try { await storage.save({ ticket: device, site }); }
+                    catch { data.remembered = false; }
+                } else data.remembered = false;
             }
-            if (action === 'disconnect') device = '';
+            if (action === 'disconnect') await forget(current);
             return data;
         } catch (e) {
             if (e instanceof TypeError || e instanceof SyntaxError || timer.signal.aborted) {
@@ -98,7 +157,13 @@ export function communityClient() {
             signal?.removeEventListener('abort', cancel);
         }
     }
-    return { call, checkSite, get site() { return site; }, get connected() { return !!device; } };
+    async function forgetDevice() {
+        const current = device;
+        try { await storage?.remove(current); }
+        catch { throw Error('本机存储不可用，请在网页中断开设备'); }
+        if (device === current) device = '';
+    }
+    return { call, checkSite, restore, forgetDevice, get canRemember() { return !!storage; }, get site() { return site; }, get connected() { return !!device; } };
 }
 
 export function visiblePosts({ posts, profiles, prefs }, muted) {

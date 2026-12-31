@@ -74,7 +74,7 @@ export function mountCommunity(runtime) {
  const numbers=new Intl.NumberFormat('zh-CN',{notation:'compact'})
  let state,user,people=new Map(),posts=[],queue=[],followers,starred,liked,local
  let q='',tab='推荐',chosen=[],profile=null,filterDraft=[],saveForm,pendingUse,limit=20,round=0
- let busy=false,opened=false,active=false,initialTemplate=null
+ let busy=false,opened=false,restoring=false,resumeAfterAction=false,active=false,initialTemplate=null
  // Only the current popup can resume an interrupted submission, and only as its owner.
  const interrupted=new Map()
  const get=id=>posts.find(p=>p.id===Number(id))
@@ -158,7 +158,7 @@ function top(){
    tools.hidden=!active||!state
    tools.innerHTML=state?headerTools():''
    if(!state){
-     feed.innerHTML='<section class="tile qy-connect"><h2>连接千夜浮梦</h2><p class="note">在<span class="qy-web">网页版社区</span>的「插件连接」获取小剧场社区配对码。只在当前酒馆页面保持连接。</p><input id="qy-code" class="field" aria-label="小剧场社区配对码" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="六位配对码">'+b('connect','连接社区','btn primary')+'</section>'
+     feed.innerHTML='<section class="tile qy-connect"><h2>连接千夜浮梦</h2><p class="note">在<span class="qy-web">网页版社区</span>的「插件连接」获取小剧场社区配对码。</p><div class="qy-code-row"><input id="qy-code" class="field" aria-label="小剧场社区配对码" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="六位配对码">'+b('pasteCode','粘贴','textbtn')+'</div><label class="qy-remember"><input type="checkbox" id="qy-remember" '+(client.canRemember?'checked':'disabled')+'>'+(client.canRemember?'记住这台设备 30 天':'本机存储不可用，仅在当前页面连接')+'</label>'+b('connect','连接社区','btn primary')+'</section>'
      updateWebLink()
      return
    }
@@ -345,6 +345,26 @@ function filterPanel(){
    toast('已填入小剧场指令')
  }
 
+ let publishTimer
+ function pausePublish(seconds){
+   const button=dlg.querySelector('[data-do="post"]')
+   if(!button)return
+   const until=Date.now()+seconds*1000
+   inform('Discord 暂时限制了身份验证。请保留这个窗口，倒计时结束后再发布。')
+   clearInterval(publishTimer)
+   const update=()=>{
+     if(!dlg.open||!button.isConnected||signal.aborted){clearInterval(publishTimer);return}
+     const left=Math.max(0,Math.ceil((until-Date.now())/1000))
+     button.disabled=left>0
+     button.textContent=left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' 后可发布':'确认发布'
+     if(!left){
+       clearInterval(publishTimer)
+       inform('现在可以重试了。')
+     }
+   }
+   publishTimer=setInterval(update,500)
+   update()
+ }
  let composerTags
  function share(item,restoredTags){
    if(!state||!client.connected){
@@ -404,12 +424,29 @@ function filterPanel(){
    switch(a){
    case 'close':return closeBox()
    case 'share':return share(templates()[id])
+   case 'forgetDevice':
+      if(!globalThis.confirm('忘记本机连接后需要重新配对。原设备仍可在网页「已连接设备」中断开。'))return
+      await client.forgetDevice()
+      return unplug()
    case 'refreshLink':return updateWebLink()
    case 'refreshSource':return updateWebLink(dlg.querySelector('.qy-source-link'))
+   case 'pasteCode':{
+      const input=$('#qy-code')
+      let code
+      try{code=(await navigator.clipboard.readText()).trim()}
+      catch{input.focus();throw Error('请在输入框里长按粘贴，或手动输入六位配对码')}
+      if(signal.aborted||!input.isConnected)return
+      if(!/^\d{6}$/.test(code)){input.focus();throw Error('剪贴板里没有六位配对码')}
+      input.value=code
+      feed.querySelector('.qy-error')?.remove()
+      return
+   }
    case 'connect':{
       const code=value('code').trim()
       if(!/^\d{6}$/.test(code))throw Error('请输入六位配对码')
-      await api('pair',{code})
+      const remember=$('#qy-remember').checked
+      const result=await api('pair',{code,remember})
+      if(remember&&!result.remembered)globalThis.toastr?.warning('未能记住设备，本次只在当前页面连接')
       $('#qy-code').value=''
       return action('refresh')
    }
@@ -588,16 +625,30 @@ function filterPanel(){
    try{await action(key)}
    catch(error){
      if(signal.aborted)return
+     if(key==='post'&&error.retryAfter&&dlg.open)return pausePublish(error.retryAfter)
      if(!client.connected&&state){
        const kept=keepDraft()
        unplug()
        if(!active)runtime.activateTheaterTab('community')
        if(kept)return inform(error.message+'。在本次弹窗内重新连接原账号可恢复草稿。')
      }
-     if(!state&&client.connected)feed.innerHTML=blank('暂时无法加载社区','refresh','重新加载')
+     if(!state&&client.connected)feed.innerHTML=blank('暂时无法加载社区','refresh','重新加载')+
+       (error.retryAfter?'':b('forgetDevice','忘记本机连接','textbtn'))
      else if(!state&&!$('#qy-code'))draw()
      inform(error.message)
-   }finally{busy=false}
+   }finally{
+     busy=false
+     if(resumeAfterAction)resumeCommunity()
+   }
+ }
+ function resumeCommunity(){
+   restoring=false
+   resumeAfterAction=false
+   if(signal.aborted||!active)return
+   // Direct sharing can activate this tab while the template action is still finishing.
+   if(busy){resumeAfterAction=true;return}
+   if(client.connected)void run('refresh')
+   else draw()
  }
  for(const container of [tools,feed,dlg]){
     container.addEventListener('click',event=>{
@@ -618,16 +669,21 @@ function filterPanel(){
        active=tabName==='community'
        tools.hidden=!active||!state
        if(!active){initialTemplate=null;return}
-       if(!opened||(!state&&client.connected&&!busy)){
+       if(restoring)return
+       if(!opened){
           opened=true
-          if(client.connected){
+          restoring=true
+          feed.innerHTML='<p class="note">正在加载社区…</p>'
+          client.restore().then(resumeCommunity)
+       }else if(!state&&client.connected){
+          if(!busy||initialTemplate){
              feed.innerHTML='<p class="note">正在加载社区…</p>'
-             void run('refresh')
-          }else draw()
-       }else draw()
+             resumeCommunity()
+          }
+       }else if(state||!$('#qy-code'))draw()
     },
     templateMenu,
     resetUndo(){root.querySelector('.qy-undo')?.remove()},
-    destroy(){life.abort();interrupted.clear();closeBox();tools.remove()},
+    destroy(){clearInterval(publishTimer);life.abort();interrupted.clear();closeBox();tools.remove()},
  }
 }

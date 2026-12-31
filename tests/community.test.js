@@ -97,7 +97,7 @@ test('Discord 限流时显示等待秒数，保留插件配对，恢复后不重
         return Response.json({ok:true});
     });
     await client.call('pair');
-    await assert.rejects(client.call('snapshot'), /Discord.*12 秒.*重新加载/);
+    await assert.rejects(client.call('snapshot'), e => e.retryAfter === 12 && /Discord.*12 秒.*重新加载/.test(e.message));
     assert.ok(client.connected);
     await assert.rejects(client.call('snapshot'), /Discord.*稍后/);
     assert.ok((await client.call('snapshot')).ok);
@@ -267,4 +267,39 @@ test('切换社区与原创续写版本再重写，最后指令与来源同步�
         assert.equal(runtime.settings.lastInstruction, session.versions[i].direction);
         assert.equal(runtime.settings.lastInstructionSource, i === 0 ? source : undefined);
     }
+});
+
+test('刷新自动恢复同站设备，退出清除，临时模式和不可信地址不恢复', async t => {
+    let row;
+    const store = {
+        read: () => row, save: value => { row = value; },
+        remove: ticket => { if (row?.ticket === ticket) row = undefined; },
+    };
+    const fresh = async () => {
+        const client = communityClient(() => store);
+        await client.restore();
+        return client;
+    };
+    let status = 200;
+    t.mock.method(globalThis, 'fetch', async (_, options) => {
+        const { action, remember } = JSON.parse(options.body);
+        if (action === 'pair') return Response.json({ ticket: 'test-only', remembered: remember });
+        if (!options.headers['X-Session']) return Response.json({ error: true }, { status: 401 });
+        return Response.json({}, { status });
+    });
+    const a = await fresh();
+    await a.call('pair', { remember: true });
+    assert.deepEqual(Object.keys(row).sort(), ['site', 'ticket']);
+    const b = await fresh();
+    assert.ok(b.connected);
+    await b.call('disconnect');
+    assert.equal((await fresh()).connected, false);
+    await b.call('pair', { remember: false });
+    assert.equal((await fresh()).connected, false);
+    await a.call('pair', { remember: true });
+    status = 401;
+    await assert.rejects(a.call('snapshot'), /重新配对/);
+    assert.equal(row, undefined);
+    row = { site: 'https://example.invalid', ticket: 'fixture' };
+    assert.equal((await fresh()).connected, false);
 });
